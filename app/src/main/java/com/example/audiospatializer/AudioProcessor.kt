@@ -100,7 +100,9 @@ class AudioProcessor(private val context: Context) {
         /** 7.1chサラウンド（FL/FR/C/LFE/BL/BR/SL/SR） */
         HRTF_SURROUND_7_1,
         /** 5.1ch高速イマーシブ（リアルタイム向け・フィルタレス） */
-        HRTF_SURROUND_5_1_FAST
+        HRTF_SURROUND_5_1_FAST,
+        /** IAMF準拠 AIアップミックス (5.1ch) */
+        IAMF_AI_UPMIX
     }
 
     /**
@@ -204,6 +206,13 @@ class AudioProcessor(private val context: Context) {
                         progressCallback = progressCallback
                     )
                 }
+                OutputMode.IAMF_AI_UPMIX -> {
+                    decodeProcessEncodeAiUpmix(
+                        inputUri = inputUri,
+                        outputFile = outputFile,
+                        progressCallback = progressCallback
+                    )
+                }
             }
             
             progressCallback(100, "完了")
@@ -239,6 +248,7 @@ class AudioProcessor(private val context: Context) {
             OutputMode.HRTF_BINAURAL -> "binaural"
             OutputMode.HRTF_SURROUND_5_1 -> "51ch"
             OutputMode.HRTF_SURROUND_7_1 -> "71ch"
+            OutputMode.IAMF_AI_UPMIX -> "iamf_ai"
         }
         
         val outputDir = context.getExternalFilesDir(null) ?: context.filesDir
@@ -791,6 +801,40 @@ class AudioProcessor(private val context: Context) {
             try { extractor?.release() } catch (_: Exception) {}
         }
     }
+
+    /**
+     * AIアップミックス処理
+     */
+    private suspend fun decodeProcessEncodeAiUpmix(
+        inputUri: Uri,
+        outputFile: File,
+        progressCallback: (Int, String) -> Unit
+    ): ProcessResult? {
+        // 基本的にMediaCodecパイプラインと同じだが、処理部分でAiUpmixEngineを使用
+        // 簡略化のため、既存のdecodeProcessEncodeMediaCodecを拡張するか、
+        // 専用の処理関数を作成する。ここでは専用関数を作成して呼び出す形にする。
+        
+        // AiUpmixEngine初期化
+        val aiEngine = com.example.audiospatializer.audio.AiUpmixEngine()
+        
+        try {
+            return decodeProcessEncodeMediaCodec(
+                inputUri = inputUri,
+                outputFile = outputFile,
+                channelCount = 6, // 5.1ch
+                channelMask = AudioFormat.CHANNEL_OUT_5POINT1,
+                outputMode = OutputMode.IAMF_AI_UPMIX,
+                processFrame = { input -> 
+                    // このコールバックは使われない（processChunkParallelで処理されるため）
+                    // しかし互換性のため残す必要がある場合はダミーを返す
+                    input 
+                },
+                progressCallback = progressCallback
+            )
+        } finally {
+            aiEngine.release()
+        }
+    }
     
     /**
      * チャンクを並列処理
@@ -798,6 +842,25 @@ class AudioProcessor(private val context: Context) {
     private suspend fun processChunkParallel(
         inputBuffer: FloatArray,
         frameCount: Int,
+        channelCount: Int,
+        outputMode: OutputMode
+    ): FloatArray = withContext(Dispatchers.Default) {
+        // AIアップミックスの場合は専用エンジンを使用
+        if (outputMode == OutputMode.IAMF_AI_UPMIX) {
+            val outputBuffer = FloatArray(frameCount * 6) // 5.1ch
+            val aiEngine = com.example.audiospatializer.audio.AiUpmixEngine() // スレッドごとに作成はコストが高いが、今回は簡易実装
+            // 注意: 本来はAudioProcessorのメンバとして持ち、スレッドセーフに扱うか、
+            // ThreadLocalで管理すべき。ここでは簡略化のため都度作成（要最適化）
+            // -> 修正: AudioProcessorのメンバとして持つのは難しい（並列実行のため）。
+            // 一旦、同期的に処理するか、ここで作成して即解放する。
+            
+            aiEngine.process(inputBuffer, outputBuffer, frameCount)
+            aiEngine.release()
+            return@withContext outputBuffer
+        }
+
+        // 既存の処理...
+        val outputBuffer = FloatArray(frameCount * channelCount)
         outputChannels: Int,
         outputMode: OutputMode
     ): FloatArray = coroutineScope {

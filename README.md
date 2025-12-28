@@ -16,6 +16,7 @@
 
 - **品質優先モード**: 音声のクオリティを重視した変換
 - **高速モード**: リアルタイム処理向けの軽量な変換
+- **AI Upmix (IAMF)**: AIとDSPを組み合わせた高品質なアップミックス (Experimental)
 - 対応入力形式: WAV, FLAC, AAC, MP3
 - 出力形式: AAC (M4A) 5.1ch
 
@@ -56,6 +57,7 @@ Spatializer APIでHRTF(頭部伝達関数)による処理を行い、自然な�
 | ------------------ | -------------------- |
 | Android            | 13 (API 33) 以上     |
 | Java               | 21                   |
+| C++                | C++17 (NDK)          |
 | ヘッドトラッキング | 対応ヘッドセット必須 |
 
 ### 空間オーディオの対応デバイス例
@@ -95,7 +97,11 @@ MediaCodec（デコード）
     │
     | ステレオ PCM
     ▼
-UpmixProcessor / AudioProcessor（5.1ch変換）
+UpmixProcessor / AudioProcessor
+    │
+    | JNI (C++)
+    ▼
+Native Audio Engine (DSP / AI)
     │
     | 5.1ch PCM
     ▼
@@ -130,7 +136,13 @@ app/src/main/java/com/example/audiospatializer/
 ├── audio/
 │   ├── HeadTrackingDeviceManager.kt   # デバイス管理
 │   ├── SpatialAudioController.kt      # Spatializer API
-│   └── UpmixProcessor.kt              # リアルタイムアップミックス
+│   ├── UpmixProcessor.kt              # リアルタイムアップミックス (Native Wrapper)
+│   └── AiUpmixEngine.kt               # AIアップミックス (Native Wrapper)
+│
+├── cpp/
+│   ├── AudioEngine.cpp            # AI/DSPハイブリッドエンジン
+│   ├── UpmixDsp.cpp               # リアルタイムDSPエンジン
+│   └── jni_bridge.cpp             # JNIブリッジ
 │
 ├── data/
 │   ├── ConvertedTrack.kt          # Roomエンティティ

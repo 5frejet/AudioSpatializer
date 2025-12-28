@@ -254,6 +254,11 @@ class ConvertFragment : Fragment() {
                 AudioProcessor.OutputMode.HRTF_SURROUND_5_1_FAST,
                 getString(R.string.output_mode_fast),
                 getString(R.string.output_mode_fast_desc)
+            ),
+            OutputModeItem(
+                AudioProcessor.OutputMode.IAMF_AI_UPMIX,
+                "AI Upmix (IAMF)",
+                "IAMF準拠のAI音源分離と空間化処理を行います (Experimental)"
             )
         )
         
