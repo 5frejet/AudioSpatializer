@@ -8,35 +8,27 @@ import kotlin.math.sqrt
 import kotlin.math.tanh
 
 /**
- * 次世代 空間オーディオ アップミックス DSP エンジン (Pure Kotlin / Zero Android Dependencies)
+ * 空間オーディオ アップミックス DSP エンジン (Pure Kotlin / Zero Android Dependencies)
  *
- * 従来実装の課題（IIR並列分割によるチャンク境界ノイズ、センター二重加算による音圧破綻、
- * フィルタ無しLFEによる中域混入、無遅延・無デコリレーションなリアによる頭内定位）を全面解消し、
- * Android Spatializer API (HRTF + Head Tracking) に最適化されたマルチチャンネル音場を生成する。
+ * Android 標準 Spatializer API (5.1ch / 7.1ch HRTF + Head Tracking) に最適化された
+ * マルチチャンネル音場を生成する。
  *
- * 主なアルゴリズム構成:
- * 1. 適応型 Mid-Side コヒーレンス解析 (Active Matrix Steering)
- *    - 平滑化エネルギーエンベロープからチャンネル間相関 γ ∈ [-1, 1] を推定
- *    - 相関が高い成分（ボーカル・台詞）をセンターへ抽出し、フロントL/Rからエネルギー補償減算
- * 2. 4次 Linkwitz-Riley (24 dB/oct) バス管理
- *    - LFE を急峻な 105〜110Hz ローパスで分離し、中低域の濁りを完全排除
- *    - センターは 85Hz ハイパス、フロントは 30Hz サブソニックフィルタでヘッドルームを確保
- * 3. サラウンド帯域制限 + 非対称 Haas 遅延 + 2段 Schroeder オールパス位相デコリレーション
- *    - サラウンド帯域を 120Hz〜7.5kHz に整形（Dolby Pro Logic II 音響特性）
- *    - 左右非対称の先行音遅延 (11.5ms / 16.8ms) でコムフィルタ干渉を回避しつつ後方定位を形成
- *    - 互いに素な遅延長・逆極性フィードバックのオールパス拡散器で左右サラウンドの相関を低減し、
- *      Spatializer HRTF 再生時の自然な頭外定位・包囲感を実現
- * 4. 透過型 tanh ソフトリミッター
- *    - -1.1dBFS 以上を滑らかに圧縮し、音圧の高い現代音源でもデジタルクリップを防止
+ * 1. ステレオ音源向け空間化プロファイル (IMMERSIVE / CINEMA / STUDIO / FAST)
+ *    - 適応型 Mid-Side コヒーレンス解析によるアクティブステアリング
+ *    - 4次 Linkwitz-Riley (24 dB/oct) バス管理
+ *    - 非対称 Haas 遅延 + Schroeder オールパス拡散器による自然な頭外定位
+ * 2. バイノーラル録音向け強化空間オーディオモード (BINAURAL_ENHANCED)
+ *    - ダミーヘッド / ASMR / バイノーラル録音の ITD (両耳間時間差)・ILD (両耳間音量差) を破壊せず保持
+ *    - オールパス位相拡散や人工リバーブによる滲みを排し、耳元定位の鮮鋭さを維持
+ *    - 低コヒーレンス環境音と ILD 方向性に応じたサイド/リア展開 + マイクロ遅延で Android Spatializer の
+ *      頭外定位とヘッドトラッキングを最大限に引き出す
+ *    - ピンナ帯域 (6.5kHz) と空気感 (10.5kHz) の位相整合コンター補正で立体感を強化
  */
 class SpatialUpmixEngine(
     sampleRate: Int = 48000,
     profile: Profile = Profile.IMMERSIVE
 ) {
 
-    /**
-     * 空間音響プロファイル
-     */
     enum class Profile(
         val defaultCenterGain: Float,
         val defaultSurroundGain: Float,
@@ -61,6 +53,19 @@ class SpatialUpmixEngine(
             surroundLowCutHz = 120.0,
             surroundHighCutHz = 7500.0,
             useAllPassDiffuser = true
+        ),
+        /** バイノーラル録音 (ダミーヘッド/ASMR/立体音響録音) 専用・強化空間オーディオモード */
+        BINAURAL_ENHANCED(
+            defaultCenterGain = 0.28f,
+            defaultSurroundGain = 0.68f,
+            defaultSideGain = 0.64f,
+            defaultLfeGain = 0.32f,
+            defaultAmbience = 0.24f,
+            defaultFrontWidth = 0.06f,
+            lfeCutoffHz = 80.0,
+            surroundLowCutHz = 140.0,
+            surroundHighCutHz = 11500.0,
+            useAllPassDiffuser = false
         ),
         /** ボーカル・台詞の明確な定位と深いLFE・広い空間の映画/ライブ向け */
         CINEMA(
@@ -88,7 +93,7 @@ class SpatialUpmixEngine(
             surroundHighCutHz = 8200.0,
             useAllPassDiffuser = true
         ),
-        /** 軽量・高速処理（2次LPF + 非対称Haas遅延 + ソフトリミッター） */
+        /** 軽量・高速処理（後方互換用） */
         FAST(
             defaultCenterGain = 0.58f,
             defaultSurroundGain = 0.62f,
@@ -124,11 +129,17 @@ class SpatialUpmixEngine(
         private const val LIMITER_HEADROOM = 0.105f
         private const val EPSILON = 1e-9f
 
-        // 非対称 Haas 遅延時間 (ms)
+        // 通常ステレオ向け 非対称 Haas 遅延時間 (ms)
         private const val REAR_DELAY_L_MS = 11.5f
         private const val REAR_DELAY_R_MS = 16.8f
         private const val SIDE_DELAY_L_MS = 6.2f
         private const val SIDE_DELAY_R_MS = 9.1f
+
+        // バイノーラル強化モード向け マイクロ遅延 (ms) — ITDを壊さず頭外空間を展開
+        private const val BINAURAL_REAR_DELAY_L_MS = 2.8f
+        private const val BINAURAL_REAR_DELAY_R_MS = 4.2f
+        private const val BINAURAL_SIDE_DELAY_L_MS = 1.6f
+        private const val BINAURAL_SIDE_DELAY_R_MS = 2.3f
 
         // Schroeder オールパス拡散器遅延 (ms, 互いに素な比率)
         private const val AP1_L_MS = 4.31f
@@ -140,10 +151,6 @@ class SpatialUpmixEngine(
         private const val ER_L_MS = 23.4f
         private const val ER_R_MS = 29.7f
 
-        /**
-         * 透過型 tanh ソフトリミッター
-         * threshold 以下は完全線形、以上は漸近的に 0.985 へソフトクリップ
-         */
         fun softLimit(sample: Float): Float {
             val absVal = abs(sample)
             if (absVal <= LIMITER_THRESHOLD) return sample
@@ -156,7 +163,6 @@ class SpatialUpmixEngine(
     private var sampleRate: Int = sampleRate.coerceAtLeast(8000)
     private var profile: Profile = profile
 
-    // ユーザー調整可能パラメータ (0.0 .. 1.0)
     @Volatile
     private var intensity: Float = 0.75f
     @Volatile
@@ -166,6 +172,7 @@ class SpatialUpmixEngine(
 
     // 適応型コヒーレンス推定用エンベロープ状態
     private var envAlpha: Float = 0.001f
+    private var binauralEnvAlpha: Float = 0.002f
     private var meterAttackAlpha: Float = 0.02f
     private var meterReleaseAlpha: Float = 0.002f
     private var midEnergy: Float = 0f
@@ -190,11 +197,23 @@ class SpatialUpmixEngine(
     private lateinit var binauralCrossLpfL: BiquadFilter
     private lateinit var binauralCrossLpfR: BiquadFilter
 
+    // バイノーラル強化モード専用フィルタ (ピンナ帯域・空気感コンター・クリーン低域保護)
+    private lateinit var binauralPinnaEqL: BiquadFilter
+    private lateinit var binauralPinnaEqR: BiquadFilter
+    private lateinit var binauralAirShelfL: BiquadFilter
+    private lateinit var binauralAirShelfR: BiquadFilter
+    private lateinit var binauralSubsonicL: BiquadFilter
+    private lateinit var binauralSubsonicR: BiquadFilter
+
     // 遅延ライン & オールパス拡散器
     private lateinit var rearDelayL: DelayLine
     private lateinit var rearDelayR: DelayLine
     private lateinit var sideDelayL: DelayLine
     private lateinit var sideDelayR: DelayLine
+    private lateinit var binauralRearDelayL: DelayLine
+    private lateinit var binauralRearDelayR: DelayLine
+    private lateinit var binauralSideDelayL: DelayLine
+    private lateinit var binauralSideDelayR: DelayLine
     private lateinit var earlyRefDelayL: DelayLine
     private lateinit var earlyRefDelayR: DelayLine
     private lateinit var allPassL1: AllPassFilter
@@ -269,10 +288,21 @@ class SpatialUpmixEngine(
         binauralCrossLpfL.reset()
         binauralCrossLpfR.reset()
 
+        binauralPinnaEqL.reset()
+        binauralPinnaEqR.reset()
+        binauralAirShelfL.reset()
+        binauralAirShelfR.reset()
+        binauralSubsonicL.reset()
+        binauralSubsonicR.reset()
+
         rearDelayL.reset()
         rearDelayR.reset()
         sideDelayL.reset()
         sideDelayR.reset()
+        binauralRearDelayL.reset()
+        binauralRearDelayR.reset()
+        binauralSideDelayL.reset()
+        binauralSideDelayR.reset()
         earlyRefDelayL.reset()
         earlyRefDelayR.reset()
         allPassL1.reset()
@@ -281,16 +311,11 @@ class SpatialUpmixEngine(
         allPassR2.reset()
     }
 
-    /**
-     * 現在の6チャンネル実効値レベル [FL, FR, C, LFE, RL, RR] (0.0..1.0) をコピーして返す
-     */
-    fun getChannelLevelsSnapshot(): FloatArray {
-        return channelLevels.copyOf()
-    }
+    fun getChannelLevelsSnapshot(): FloatArray = channelLevels.copyOf()
 
     private fun configureDsp(rate: Int, prof: Profile) {
-        // 20ms エンベロープ平滑化時定数
         envAlpha = (1.0 - exp(-1.0 / (0.020 * rate))).toFloat()
+        binauralEnvAlpha = (1.0 - exp(-1.0 / (0.010 * rate))).toFloat()
         meterAttackAlpha = (1.0 - exp(-1.0 / (0.012 * rate))).toFloat()
         meterReleaseAlpha = (1.0 - exp(-1.0 / (0.140 * rate))).toFloat()
 
@@ -308,20 +333,31 @@ class SpatialUpmixEngine(
 
         sideHpfL = BiquadFilter(BiquadFilter.Type.HIGHPASS, rate).update(160.0, 0.7071)
         sideHpfR = BiquadFilter(BiquadFilter.Type.HIGHPASS, rate).update(160.0, 0.7071)
-        sideLpfL = BiquadFilter(BiquadFilter.Type.LOWPASS, rate).update(8500.0, 0.7071)
-        sideLpfR = BiquadFilter(BiquadFilter.Type.LOWPASS, rate).update(8500.0, 0.7071)
+        sideLpfL = BiquadFilter(BiquadFilter.Type.LOWPASS, rate).update(10500.0, 0.7071)
+        sideLpfR = BiquadFilter(BiquadFilter.Type.LOWPASS, rate).update(10500.0, 0.7071)
 
         binauralCrossLpfL = BiquadFilter(BiquadFilter.Type.LOWPASS, rate).update(700.0, 0.7071)
         binauralCrossLpfR = BiquadFilter(BiquadFilter.Type.LOWPASS, rate).update(700.0, 0.7071)
+
+        // バイノーラル録音向け ピンナ定位コンター (6.5kHz +1.8dB) + 空気感シェルフ (10.5kHz +1.2dB)
+        binauralPinnaEqL = BiquadFilter(BiquadFilter.Type.PEAKING, rate).update(6500.0, 0.9, 1.8)
+        binauralPinnaEqR = BiquadFilter(BiquadFilter.Type.PEAKING, rate).update(6500.0, 0.9, 1.8)
+        binauralAirShelfL = BiquadFilter(BiquadFilter.Type.HIGHSHELF, rate).update(10500.0, 0.7071, 1.2)
+        binauralAirShelfR = BiquadFilter(BiquadFilter.Type.HIGHSHELF, rate).update(10500.0, 0.7071, 1.2)
+        binauralSubsonicL = BiquadFilter(BiquadFilter.Type.HIGHPASS, rate).update(22.0, 0.7071)
+        binauralSubsonicR = BiquadFilter(BiquadFilter.Type.HIGHPASS, rate).update(22.0, 0.7071)
 
         rearDelayL = DelayLine(msToSamples(REAR_DELAY_L_MS, rate))
         rearDelayR = DelayLine(msToSamples(REAR_DELAY_R_MS, rate))
         sideDelayL = DelayLine(msToSamples(SIDE_DELAY_L_MS, rate))
         sideDelayR = DelayLine(msToSamples(SIDE_DELAY_R_MS, rate))
+        binauralRearDelayL = DelayLine(msToSamples(BINAURAL_REAR_DELAY_L_MS, rate))
+        binauralRearDelayR = DelayLine(msToSamples(BINAURAL_REAR_DELAY_R_MS, rate))
+        binauralSideDelayL = DelayLine(msToSamples(BINAURAL_SIDE_DELAY_L_MS, rate))
+        binauralSideDelayR = DelayLine(msToSamples(BINAURAL_SIDE_DELAY_R_MS, rate))
         earlyRefDelayL = DelayLine(msToSamples(ER_L_MS, rate))
         earlyRefDelayR = DelayLine(msToSamples(ER_R_MS, rate))
 
-        // 逆極性のオールパス拡散器ペアで左右サラウンドの位相を直交化
         allPassL1 = AllPassFilter(msToSamples(AP1_L_MS, rate), 0.56f)
         allPassL2 = AllPassFilter(msToSamples(AP2_L_MS, rate), -0.48f)
         allPassR1 = AllPassFilter(msToSamples(AP1_R_MS, rate), -0.54f)
@@ -338,14 +374,6 @@ class SpatialUpmixEngine(
         return (ms * rate / 1000f).toInt().coerceAtLeast(1)
     }
 
-    /**
-     * ステレオインターリーブ配列をマルチチャンネル出力へゼロアロケーション処理
-     *
-     * @param stereoInput ステレオ入力 [L0, R0, L1, R1, ...]
-     * @param output 出力バッファ (サイズ >= frameCount * layout.channelCount)
-     * @param frameCount 処理フレーム数
-     * @param layout 出力チャンネル構成 (2ch / 5.1ch / 7.1ch)
-     */
     fun processInterleaved(
         stereoInput: FloatArray,
         output: FloatArray,
@@ -354,19 +382,247 @@ class SpatialUpmixEngine(
     ) {
         when (layout) {
             ChannelLayout.BINAURAL_2CH -> processBinauralBlock(stereoInput, output, frameCount)
-            ChannelLayout.SURROUND_5_1 -> process51Block(stereoInput, output, frameCount)
-            ChannelLayout.SURROUND_7_1 -> process71Block(stereoInput, output, frameCount)
+            ChannelLayout.SURROUND_5_1 -> {
+                if (profile == Profile.BINAURAL_ENHANCED) {
+                    process51BinauralEnhancedBlock(stereoInput, output, frameCount)
+                } else {
+                    process51Block(stereoInput, output, frameCount)
+                }
+            }
+            ChannelLayout.SURROUND_7_1 -> {
+                if (profile == Profile.BINAURAL_ENHANCED) {
+                    process71BinauralEnhancedBlock(stereoInput, output, frameCount)
+                } else {
+                    process71Block(stereoInput, output, frameCount)
+                }
+            }
         }
     }
 
     /**
-     * 5.1ch ステレオ → 5.1ch 処理本体
+     * バイノーラル録音向け 強化5.1ch空間化パイプライン
+     *
+     * ダミーヘッド録音特有の ITD/ILD とトランジェント鮮鋭度を保護しつつ、
+     * ILD方向性＋低コヒーレンス拡散成分を Android Spatializer 用の5.1ch音場へ展開する。
+     */
+    private fun process51BinauralEnhancedBlock(
+        stereoInput: FloatArray,
+        output: FloatArray,
+        frameCount: Int
+    ) {
+        val prof = profile
+        val curIntensity = intensity
+        val curAmbience = ambience
+        val curBassScale = 0.40f + bassBoost * 0.90f
+
+        val contourMix = 0.65f * curIntensity
+        val baseCenterGain = prof.defaultCenterGain * (0.45f + 0.55f * curIntensity)
+        val baseSurroundGain = prof.defaultSurroundGain * (0.40f + 0.60f * curIntensity) * (0.65f + 0.70f * curAmbience)
+        val baseLfeGain = prof.defaultLfeGain * curBassScale
+
+        val alpha = binauralEnvAlpha
+        var mE = midEnergy
+        var sE = sideEnergy
+        var lE = leftEnergy
+        var rE = rightEnergy
+
+        for (i in 0 until frameCount) {
+            val inIdx = i * 2
+            val rawL = binauralSubsonicL.process(stereoInput[inIdx])
+            val rawR = binauralSubsonicR.process(stereoInput[inIdx + 1])
+
+            // 1. 位相整合ピンナ存在感 & 空気感コンター補正（バイノーラル定位の手掛かりを鮮明化）
+            val shapedL = binauralAirShelfL.process(binauralPinnaEqL.process(rawL))
+            val shapedR = binauralAirShelfR.process(binauralPinnaEqR.process(rawR))
+            val left = rawL + (shapedL - rawL) * contourMix
+            val right = rawR + (shapedR - rawR) * contourMix
+
+            val mid = (left + right) * 0.5f
+            val side = (left - right) * 0.5f
+
+            // 2. 高速エンベロープによる ILD(左右バイアス) & 両耳間コヒーレンス解析
+            mE += alpha * (mid * mid - mE)
+            sE += alpha * (side * side - sE)
+            lE += alpha * (left * left - lE)
+            rE += alpha * (right * right - rE)
+
+            val coherence = ((mE - sE) / (mE + sE + EPSILON)).coerceIn(-1f, 1f)
+            val panBias = ((lE - rE) / (lE + rE + EPSILON)).coerceIn(-1f, 1f)
+
+            // 強い正面コヒーレンス成分のみ控えめにセンターへアンカー（耳元定位の引き戻しを防止）
+            val centerGate = ((coherence - 0.25f) / 0.75f).coerceIn(0f, 1f)
+            val centerClean = centerHpf.process(mid)
+            val center = centerClean * baseCenterGain * centerGate
+
+            // 3. フロントL/R: 原音の ITD/ILD を最優先で保持し、センター減算を最小限に留める
+            val frontCancel = center * 0.18f
+            val frontL = left - frontCancel
+            val frontR = right - frontCancel
+
+            // 4. LFE: 80Hz以下の超低域のみクリーンに補強（低域のステレオITDを濁らせない）
+            val lfe = lfeLr4.process(mid) * baseLfeGain
+
+            // 5. ILD方向性連動 + ゼロスミア・マイクロ遅延サラウンド展開
+            // 左耳優位なら左リアへ、右耳優位なら右リアへ自然に回り込ませ、逆側へのクロストークを遮断
+            val leftPresence = (0.5f + panBias * 0.5f).coerceIn(0.05f, 1.0f)
+            val rightPresence = (0.5f - panBias * 0.5f).coerceIn(0.05f, 1.0f)
+            val diffuseFactor = (1.0f - coherence.coerceAtLeast(0f) * 0.65f).coerceIn(0.25f, 1.15f)
+
+            // 差分成分 + 側方固有成分を帯域整形（オールパス位相拡散は使わず鮮鋭さを維持）
+            val lateralL = (left - mid * 0.72f) * leftPresence + side * 0.25f * leftPresence
+            val lateralR = (right - mid * 0.72f) * rightPresence - side * 0.25f * rightPresence
+
+            val bandRearL = surroundLpfL.process(surroundHpfL.process(lateralL))
+            val bandRearR = surroundLpfR.process(surroundHpfR.process(lateralR))
+
+            val rearL = binauralRearDelayL.process(bandRearL) * baseSurroundGain * diffuseFactor
+            val rearR = binauralRearDelayR.process(bandRearR) * baseSurroundGain * diffuseFactor
+
+            val outFl = softLimit(frontL)
+            val outFr = softLimit(frontR)
+            val outFc = softLimit(center)
+            val outLfe = softLimit(lfe)
+            val outRl = softLimit(rearL)
+            val outRr = softLimit(rearR)
+
+            val outIdx = i * 6
+            output[outIdx + CH_FL] = outFl
+            output[outIdx + CH_FR] = outFr
+            output[outIdx + CH_FC] = outFc
+            output[outIdx + CH_LFE] = outLfe
+            output[outIdx + CH_BL] = outRl
+            output[outIdx + CH_BR] = outRr
+
+            if ((i and 3) == 0) {
+                updateMeter(CH_FL, abs(outFl))
+                updateMeter(CH_FR, abs(outFr))
+                updateMeter(CH_FC, abs(outFc))
+                updateMeter(CH_LFE, abs(outLfe))
+                updateMeter(CH_BL, abs(outRl))
+                updateMeter(CH_BR, abs(outRr))
+            }
+        }
+
+        midEnergy = mE
+        sideEnergy = sE
+        leftEnergy = lE
+        rightEnergy = rE
+    }
+
+    /**
+     * バイノーラル録音向け 強化7.1ch空間化パイプライン
+     * 耳横の SL/SR へ極小遅延で側方定位を展開し、BL/BR へ後方空間アンビエンスを配置。
+     */
+    private fun process71BinauralEnhancedBlock(
+        stereoInput: FloatArray,
+        output: FloatArray,
+        frameCount: Int
+    ) {
+        val prof = profile
+        val curIntensity = intensity
+        val curAmbience = ambience
+        val curBassScale = 0.40f + bassBoost * 0.90f
+
+        val contourMix = 0.65f * curIntensity
+        val baseCenterGain = prof.defaultCenterGain * (0.45f + 0.55f * curIntensity)
+        val baseSideGain = prof.defaultSideGain * (0.45f + 0.55f * curIntensity)
+        val baseRearGain = prof.defaultSurroundGain * 0.72f * (0.40f + 0.60f * curIntensity) * (0.65f + 0.70f * curAmbience)
+        val baseLfeGain = prof.defaultLfeGain * curBassScale
+
+        val alpha = binauralEnvAlpha
+        var mE = midEnergy
+        var sE = sideEnergy
+        var lE = leftEnergy
+        var rE = rightEnergy
+
+        for (i in 0 until frameCount) {
+            val inIdx = i * 2
+            val rawL = binauralSubsonicL.process(stereoInput[inIdx])
+            val rawR = binauralSubsonicR.process(stereoInput[inIdx + 1])
+
+            val shapedL = binauralAirShelfL.process(binauralPinnaEqL.process(rawL))
+            val shapedR = binauralAirShelfR.process(binauralPinnaEqR.process(rawR))
+            val left = rawL + (shapedL - rawL) * contourMix
+            val right = rawR + (shapedR - rawR) * contourMix
+
+            val mid = (left + right) * 0.5f
+            val side = (left - right) * 0.5f
+
+            mE += alpha * (mid * mid - mE)
+            sE += alpha * (side * side - sE)
+            lE += alpha * (left * left - lE)
+            rE += alpha * (right * right - rE)
+
+            val coherence = ((mE - sE) / (mE + sE + EPSILON)).coerceIn(-1f, 1f)
+            val panBias = ((lE - rE) / (lE + rE + EPSILON)).coerceIn(-1f, 1f)
+
+            val centerGate = ((coherence - 0.25f) / 0.75f).coerceIn(0f, 1f)
+            val center = centerHpf.process(mid) * baseCenterGain * centerGate
+
+            val frontCancel = center * 0.18f
+            val frontL = left - frontCancel
+            val frontR = right - frontCancel
+            val lfe = lfeLr4.process(mid) * baseLfeGain
+
+            val leftPresence = (0.5f + panBias * 0.5f).coerceIn(0.05f, 1.0f)
+            val rightPresence = (0.5f - panBias * 0.5f).coerceIn(0.05f, 1.0f)
+            val diffuseFactor = (1.0f - coherence.coerceAtLeast(0f) * 0.65f).coerceIn(0.25f, 1.15f)
+
+            // 側方 SL/SR: 耳横の近接バイノーラル定位を極小遅延で再現
+            val sideRawL = sideLpfL.process(sideHpfL.process((left - mid * 0.78f) * leftPresence))
+            val sideRawR = sideLpfR.process(sideHpfR.process((right - mid * 0.78f) * rightPresence))
+            val sideL = binauralSideDelayL.process(sideRawL) * baseSideGain * diffuseFactor
+            val sideR = binauralSideDelayR.process(sideRawR) * baseSideGain * diffuseFactor
+
+            // 後方 BL/BR: 低コヒーレンス空間成分を後方へ配置
+            val rearRawL = surroundLpfL.process(surroundHpfL.process(side * 0.80f * leftPresence))
+            val rearRawR = surroundLpfR.process(surroundHpfR.process(-side * 0.80f * rightPresence))
+            val rearL = binauralRearDelayL.process(rearRawL) * baseRearGain * diffuseFactor
+            val rearR = binauralRearDelayR.process(rearRawR) * baseRearGain * diffuseFactor
+
+            val outFl = softLimit(frontL)
+            val outFr = softLimit(frontR)
+            val outFc = softLimit(center)
+            val outLfe = softLimit(lfe)
+            val outBl = softLimit(rearL)
+            val outBr = softLimit(rearR)
+            val outSl = softLimit(sideL)
+            val outSr = softLimit(sideR)
+
+            val outIdx = i * 8
+            output[outIdx + CH_FL] = outFl
+            output[outIdx + CH_FR] = outFr
+            output[outIdx + CH_FC] = outFc
+            output[outIdx + CH_LFE] = outLfe
+            output[outIdx + CH_BL] = outBl
+            output[outIdx + CH_BR] = outBr
+            output[outIdx + CH_SL] = outSl
+            output[outIdx + CH_SR] = outSr
+
+            if ((i and 3) == 0) {
+                updateMeter(CH_FL, abs(outFl))
+                updateMeter(CH_FR, abs(outFr))
+                updateMeter(CH_FC, abs(outFc))
+                updateMeter(CH_LFE, abs(outLfe))
+                updateMeter(CH_BL, (abs(outBl) + abs(outSl)) * 0.65f)
+                updateMeter(CH_BR, (abs(outBr) + abs(outSr)) * 0.65f)
+            }
+        }
+
+        midEnergy = mE
+        sideEnergy = sE
+        leftEnergy = lE
+        rightEnergy = rE
+    }
+
+    /**
+     * 標準 5.1ch ステレオ → 5.1ch 処理本体
      */
     private fun process51Block(stereoInput: FloatArray, output: FloatArray, frameCount: Int) {
         val prof = profile
         val curIntensity = intensity
         val curAmbience = ambience
-        val curBassScale = 0.45f + bassBoost * 1.10f // 0.45x .. 1.55x
+        val curBassScale = 0.45f + bassBoost * 1.10f
         val useDiffuser = prof.useAllPassDiffuser
 
         val baseCenterGain = prof.defaultCenterGain * (0.55f + 0.45f * curIntensity)
@@ -389,34 +645,26 @@ class SpatialUpmixEngine(
             val mid = (left + right) * 0.5f
             val side = (left - right) * 0.5f
 
-            // 1. 適応型エネルギー & コヒーレンス推定
             mE += alpha * (mid * mid - mE)
             sE += alpha * (side * side - sE)
             lE += alpha * (left * left - lE)
             rE += alpha * (right * right - rE)
 
             val coherence = ((mE - sE) / (mE + sE + EPSILON)).coerceIn(-1f, 1f)
-            // 相関が高いほどセンター定位を強化（ボーカル/モノラル保護）
             val centerSteering = ((coherence + 0.20f) / 1.20f).coerceIn(0.15f, 1f)
-            // 相関が低い（ステレオ広がりが大きい）ほどサラウンドを拡張
             val surroundSteering = (1.0f - coherence.coerceAtLeast(0f) * 0.45f).coerceIn(0.45f, 1.15f)
-            // 左右パンバイアス (-1..+1)
             val panBias = ((lE - rE) / (lE + rE + EPSILON)).coerceIn(-1f, 1f)
 
-            // 2. センター抽出（85Hz HPFで低域濁り防止）
             val centerClean = centerHpf.process(mid)
             val center = centerClean * baseCenterGain * centerSteering
 
-            // 3. フロントL/R（センター抽出分のエネルギーを補償減算して音圧過多を防止）
             val frontCancel = center * 0.52f
             val frontL = frontHpfL.process(left) - frontCancel + side * frontWidthBoost
             val frontR = frontHpfR.process(right) - frontCancel - side * frontWidthBoost
 
-            // 4. LFE抽出（通常は4次LR4 24dB/oct、FASTは2次Butterworth LPF）
             val lfeFiltered = if (useDiffuser) lfeLr4.process(mid) else lfeFastLpf.process(mid)
             val lfe = lfeFiltered * baseLfeGain
 
-            // 5. サラウンド信号生成（アンビエント/差分成分ベース、純粋モノラルではリーク最小化）
             val leftBiasGain = (1.0f + panBias * 0.25f).coerceIn(0.75f, 1.25f)
             val rightBiasGain = (1.0f - panBias * 0.25f).coerceIn(0.75f, 1.25f)
 
@@ -434,7 +682,6 @@ class SpatialUpmixEngine(
             if (useDiffuser) {
                 val apL = allPassL2.process(allPassL1.process(delayedL))
                 val apR = allPassR2.process(allPassR1.process(delayedR))
-                // 初期反射（クロスチャンネル拡散でホール感・頭外定位を強化）
                 val erL = earlyRefDelayL.process(apR + centerClean * 0.14f)
                 val erR = earlyRefDelayR.process(apL + centerClean * 0.14f)
                 diffusedL = apL + erL * reflectionMix
@@ -447,7 +694,6 @@ class SpatialUpmixEngine(
             val rearL = diffusedL * baseSurroundGain * surroundSteering
             val rearR = diffusedR * baseSurroundGain * surroundSteering
 
-            // 6. ソフトリミッター & 書き込み
             val outFl = softLimit(frontL)
             val outFr = softLimit(frontR)
             val outFc = softLimit(center)
@@ -463,7 +709,6 @@ class SpatialUpmixEngine(
             output[outIdx + CH_BL] = outRl
             output[outIdx + CH_BR] = outRr
 
-            // 7. リアルタイムメーター更新（4フレーム間引きで負荷最小化）
             if ((i and 3) == 0) {
                 updateMeter(CH_FL, abs(outFl))
                 updateMeter(CH_FR, abs(outFr))
@@ -481,7 +726,7 @@ class SpatialUpmixEngine(
     }
 
     /**
-     * 7.1ch ステレオ → 7.1ch (FL, FR, C, LFE, BL, BR, SL, SR) 処理本体
+     * 標準 7.1ch ステレオ → 7.1ch (FL, FR, C, LFE, BL, BR, SL, SR) 処理本体
      */
     private fun process71Block(stereoInput: FloatArray, output: FloatArray, frameCount: Int) {
         val prof = profile
@@ -530,7 +775,6 @@ class SpatialUpmixEngine(
 
             val lfe = lfeLr4.process(mid) * baseLfeGain
 
-            // サイドチャンネル: 側方パン成分 + 中高域帯域制限 + 短めの非対称遅延
             val leftBias = (1.0f + panBias * 0.35f).coerceIn(0.65f, 1.35f)
             val rightBias = (1.0f - panBias * 0.35f).coerceIn(0.65f, 1.35f)
             val sideRawL = sideLpfL.process(sideHpfL.process(side * 0.78f * leftBias + (left - mid) * 0.22f))
@@ -538,7 +782,6 @@ class SpatialUpmixEngine(
             val sideL = sideDelayL.process(sideRawL) * baseSideGain * surroundSteering
             val sideR = sideDelayR.process(sideRawR) * baseSideGain * surroundSteering
 
-            // リアチャンネル: より深い遅延 + オールパス拡散 + 初期反射
             val bandRearL = surroundLpfL.process(surroundHpfL.process(side * 0.85f))
             val bandRearR = surroundLpfR.process(surroundHpfR.process(-side * 0.85f))
             val delayedRearL = rearDelayL.process(bandRearL)
@@ -593,7 +836,7 @@ class SpatialUpmixEngine(
     }
 
     /**
-     * 2ch バイノーラル拡張（ヘッドホン向けクロスフィード + 初期反射 + 空間幅拡張）
+     * 2ch バイノーラル拡張（後方互換用）
      */
     private fun processBinauralBlock(stereoInput: FloatArray, output: FloatArray, frameCount: Int) {
         val curIntensity = intensity
@@ -609,11 +852,9 @@ class SpatialUpmixEngine(
             val mid = (left + right) * 0.5f
             val side = (left - right) * 0.5f * widthGain
 
-            // 頭部シャドウイングを模擬したローパス・クロスフィード
             val crossToL = binauralCrossLpfL.process(right) * crossfeedGain
             val crossToR = binauralCrossLpfR.process(left) * crossfeedGain
 
-            // 拡散アンビエンス
             val diffL = allPassL1.process(rearDelayL.process(side))
             val diffR = allPassR1.process(rearDelayR.process(-side))
 
@@ -641,9 +882,6 @@ class SpatialUpmixEngine(
         channelLevels[channel] = (prev + coeff.coerceAtMost(1f) * (clamped - prev)).coerceIn(0f, 1f)
     }
 
-    /**
-     * 固定長リングバッファ遅延ライン（ゼロアロケーション）
-     */
     private class DelayLine(delaySamples: Int) {
         private val buffer = FloatArray(delaySamples.coerceAtLeast(1))
         private var writeIndex = 0
@@ -662,10 +900,6 @@ class SpatialUpmixEngine(
         }
     }
 
-    /**
-     * Schroeder 1次オールパス拡散フィルタ
-     * 振幅特性は全周波数で完全にフラット (|H(e^jω)| = 1) のまま位相を拡散する。
-     */
     private class AllPassFilter(delaySamples: Int, private val gain: Float) {
         private val buffer = FloatArray(delaySamples.coerceAtLeast(1))
         private var index = 0

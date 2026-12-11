@@ -4,581 +4,319 @@
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:orientation="vertical"
-    android:background="?attr/colorSurface">
+    android:background="?attr/colorSurface"
+    android:orientation="vertical">
 
-    <com.google.android.material.appbar.MaterialToolbar
-        android:id="@+id/toolbar"
+    <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="?attr/actionBarSize"
-        android:background="?attr/colorSurface"
-        app:title="@string/head_tracking_settings_title"
-        app:titleTextAppearance="?attr/textAppearanceHeadlineSmall"
-        app:navigationIcon="?attr/homeAsUpIndicator" />
+        android:layout_height="56dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="4dp"
+        android:paddingEnd="12dp">
+
+        <com.google.android.material.appbar.MaterialToolbar
+            android:id="@+id/toolbar"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:background="@android:color/transparent"
+            app:navigationIcon="?attr/homeAsUpIndicator"
+            app:title="@string/head_tracking_settings_title"
+            app:titleTextAppearance="?attr/textAppearanceTitleMedium" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnSystemSettings"
+            style="@style/Widget.Material3.Button.TextButton"
+            android:layout_width="wrap_content"
+            android:layout_height="48dp"
+            android:text="@string/btn_system_settings"
+            android:textAppearance="?attr/textAppearanceLabelLarge" />
+
+    </LinearLayout>
 
     <ScrollView
         android:id="@+id/scrollView"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:fillViewport="true"
-        android:clipToPadding="false">
+        android:clipToPadding="false"
+        android:fillViewport="true">
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:paddingHorizontal="16dp"
+            android:paddingHorizontal="20dp"
             android:paddingTop="8dp"
             android:paddingBottom="28dp">
 
-            <!-- Material 3 Expressive 総合ステータス ヒーローカード -->
+            <!-- コンパクト総合ステータスカード -->
             <com.google.android.material.card.MaterialCardView
                 android:id="@+id/cardOverallStatus"
-                style="@style/Widget.Expressive.Card.Hero"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginBottom="14dp">
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="vertical"
-                    android:padding="22dp">
-
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:orientation="horizontal"
-                        android:gravity="center_vertical">
-
-                        <FrameLayout
-                            android:layout_width="64dp"
-                            android:layout_height="64dp">
-
-                            <ImageView
-                                android:id="@+id/statusEmblemBg"
-                                android:layout_width="match_parent"
-                                android:layout_height="match_parent"
-                                android:src="@drawable/bg_expressive_scallop"
-                                app:tint="?attr/colorPrimary"
-                                android:contentDescription="@null" />
-
-                            <ImageView
-                                android:id="@+id/statusIcon"
-                                android:layout_width="28dp"
-                                android:layout_height="28dp"
-                                android:layout_gravity="center"
-                                android:src="@drawable/ic_spatial_audio_24"
-                                app:tint="?attr/colorOnPrimary"
-                                android:contentDescription="@string/status_icon_desc" />
-                        </FrameLayout>
-
-                        <LinearLayout
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:layout_marginStart="16dp"
-                            android:orientation="vertical">
-
-                            <TextView
-                                android:id="@+id/textOverallStatus"
-                                android:layout_width="match_parent"
-                                android:layout_height="wrap_content"
-                                android:textAppearance="?attr/textAppearanceHeadlineSmall"
-                                android:fontFamily="sans-serif-medium"
-                                android:textColor="?attr/colorOnPrimaryContainer"
-                                tools:text="空間オーディオ利用可能" />
-
-                            <TextView
-                                android:id="@+id/textOverallHint"
-                                android:layout_width="match_parent"
-                                android:layout_height="wrap_content"
-                                android:layout_marginTop="4dp"
-                                android:textAppearance="?attr/textAppearanceBodyMedium"
-                                android:textColor="?attr/colorOnPrimaryContainer"
-                                android:alpha="0.82"
-                                tools:text="ヘッドトラッキングも利用できます" />
-                        </LinearLayout>
-                    </LinearLayout>
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/buttonRefresh"
-                        style="@style/Widget.Material3.Button.TonalButton"
-                        android:layout_width="match_parent"
-                        android:layout_height="48dp"
-                        android:layout_marginTop="18dp"
-                        android:text="@string/refresh_device_status"
-                        app:icon="@drawable/ic_refresh_24"
-                        app:iconGravity="textStart"
-                        app:cornerRadius="24dp"
-                        app:backgroundTint="?attr/colorSurface"
-                        android:textColor="?attr/colorOnSurface"
-                        app:iconTint="?attr/colorOnSurface" />
-
-                </LinearLayout>
-
-            </com.google.android.material.card.MaterialCardView>
-
-            <!-- 接続デバイスカード -->
-            <com.google.android.material.card.MaterialCardView
-                android:id="@+id/cardConnectedDevice"
                 style="@style/Widget.Expressive.Card.Tonal"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginBottom="12dp"
-                android:visibility="gone"
-                tools:visibility="visible">
+                android:layout_marginBottom="16dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
                     android:orientation="horizontal"
-                    android:padding="18dp"
-                    android:gravity="center_vertical">
+                    android:padding="18dp">
 
                     <com.google.android.material.imageview.ShapeableImageView
-                        android:id="@+id/deviceIcon"
-                        android:layout_width="48dp"
-                        android:layout_height="48dp"
-                        android:src="@drawable/ic_headphones_24"
-                        android:background="?attr/colorSecondaryContainer"
-                        app:tint="?attr/colorOnSecondaryContainer"
+                        android:id="@+id/statusIcon"
+                        android:layout_width="44dp"
+                        android:layout_height="44dp"
+                        android:background="?attr/colorPrimary"
+                        android:contentDescription="@null"
+                        android:padding="10dp"
+                        android:src="@drawable/ic_spatial_audio_24"
                         app:shapeAppearanceOverlay="@style/ShapeAppearance.Expressive.SquircleIcon"
-                        android:padding="12dp"
-                        android:contentDescription="@string/headphone_icon_desc" />
+                        app:tint="?attr/colorOnPrimary" />
 
                     <LinearLayout
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
-                        android:layout_weight="1"
                         android:layout_marginStart="14dp"
+                        android:layout_weight="1"
                         android:orientation="vertical">
 
                         <TextView
-                            android:id="@+id/textDeviceName"
-                            android:layout_width="wrap_content"
+                            android:id="@+id/textOverallStatus"
+                            android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:textAppearance="?attr/textAppearanceTitleMedium"
                             android:fontFamily="sans-serif-medium"
+                            android:textAppearance="?attr/textAppearanceTitleMedium"
                             android:textColor="?attr/colorOnSurface"
-                            tools:text="Pixel Buds Pro 2" />
+                            tools:text="空間オーディオ有効" />
 
                         <TextView
-                            android:id="@+id/textDeviceCapabilities"
-                            android:layout_width="wrap_content"
+                            android:id="@+id/textOverallHint"
+                            android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="3dp"
+                            android:layout_marginTop="2dp"
+                            android:alpha="0.82"
                             android:textAppearance="?attr/textAppearanceBodySmall"
                             android:textColor="?attr/colorOnSurfaceVariant"
-                            tools:text="空間オーディオ対応 · ヘッドトラッキング対応" />
+                            tools:text="Android 標準 Spatializer で再生できます" />
+
                     </LinearLayout>
 
                 </LinearLayout>
 
             </com.google.android.material.card.MaterialCardView>
 
-            <!-- 未接続カード -->
-            <com.google.android.material.card.MaterialCardView
-                android:id="@+id/cardNoDevice"
-                style="@style/Widget.Expressive.Card.Tonal"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginBottom="12dp"
-                android:visibility="visible">
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="horizontal"
-                    android:padding="18dp"
-                    android:gravity="center_vertical">
-
-                    <com.google.android.material.imageview.ShapeableImageView
-                        android:layout_width="48dp"
-                        android:layout_height="48dp"
-                        android:src="@drawable/ic_headphones_off_24"
-                        android:background="?attr/colorErrorContainer"
-                        app:tint="?attr/colorOnErrorContainer"
-                        app:shapeAppearanceOverlay="@style/ShapeAppearance.Expressive.SquircleIcon"
-                        android:padding="12dp"
-                        android:contentDescription="@string/headphone_disconnected_desc" />
-
-                    <LinearLayout
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:layout_marginStart="14dp"
-                        android:orientation="vertical">
-
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="@string/no_headphone_connected"
-                            android:textAppearance="?attr/textAppearanceTitleMedium"
-                            android:fontFamily="sans-serif-medium"
-                            android:textColor="?attr/colorOnSurface" />
-
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="@string/no_headphone_hint"
-                            android:textAppearance="?attr/textAppearanceBodySmall"
-                            android:textColor="?attr/colorOnSurfaceVariant"
-                            android:layout_marginTop="3dp"
-                            android:maxLines="2"
-                            android:ellipsize="end" />
-                    </LinearLayout>
-
-                </LinearLayout>
-
-            </com.google.android.material.card.MaterialCardView>
-
-            <!-- スピーカー空間オーディオ対応カード -->
-            <com.google.android.material.card.MaterialCardView
-                android:id="@+id/cardSpeakerSpatial"
-                style="@style/Widget.Expressive.Card.Tonal"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginBottom="16dp"
-                android:visibility="gone"
-                app:cardBackgroundColor="?attr/colorTertiaryContainer"
-                tools:visibility="visible">
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="horizontal"
-                    android:padding="18dp"
-                    android:gravity="center_vertical">
-
-                    <com.google.android.material.imageview.ShapeableImageView
-                        android:layout_width="48dp"
-                        android:layout_height="48dp"
-                        android:src="@drawable/ic_speaker_24"
-                        android:background="?attr/colorTertiary"
-                        app:tint="?attr/colorOnTertiary"
-                        app:shapeAppearanceOverlay="@style/ShapeAppearance.Expressive.SquircleIcon"
-                        android:padding="12dp"
-                        android:contentDescription="@string/speaker_icon_desc" />
-
-                    <LinearLayout
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:layout_marginStart="14dp"
-                        android:orientation="vertical">
-
-                        <TextView
-                            android:id="@+id/textSpeakerTitle"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="@string/speaker_spatial_audio_supported"
-                            android:textAppearance="?attr/textAppearanceTitleMedium"
-                            android:fontFamily="sans-serif-medium"
-                            android:textColor="?attr/colorOnTertiaryContainer" />
-
-                        <TextView
-                            android:id="@+id/textSpeakerHint"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="3dp"
-                            android:text="@string/speaker_spatial_hint"
-                            android:textAppearance="?attr/textAppearanceBodySmall"
-                            android:textColor="?attr/colorOnTertiaryContainer"
-                            android:alpha="0.85"
-                            android:maxLines="2"
-                            android:ellipsize="end" />
-                    </LinearLayout>
-
-                </LinearLayout>
-
-            </com.google.android.material.card.MaterialCardView>
-
-            <!-- セクション: システム状態（Expressive セグメントグループ） -->
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:layout_marginBottom="10dp"
-                android:paddingHorizontal="6dp"
-                android:text="@string/section_system_status"
-                android:textAppearance="?attr/textAppearanceTitleSmall"
-                android:fontFamily="sans-serif-medium"
-                android:textColor="?attr/colorPrimary" />
-
-            <!-- Row 1 (Top) -->
+            <!-- 出力デバイス (Top) -->
             <com.google.android.material.card.MaterialCardView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginBottom="3dp"
-                app:cardElevation="0dp"
-                app:strokeWidth="0dp"
+                android:layout_marginBottom="2dp"
                 app:cardBackgroundColor="?attr/colorSurfaceContainerLow"
-                app:shapeAppearanceOverlay="@style/ShapeAppearance.Expressive.GroupTop">
+                app:cardElevation="0dp"
+                app:shapeAppearanceOverlay="@style/ShapeAppearance.Expressive.GroupTop"
+                app:strokeWidth="0dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
                     android:orientation="horizontal"
                     android:paddingHorizontal="18dp"
-                    android:paddingVertical="15dp"
-                    android:gravity="center_vertical">
+                    android:paddingVertical="14dp">
 
-                    <ImageView
-                        android:id="@+id/iconSpatializerAvailable"
-                        android:layout_width="24dp"
-                        android:layout_height="24dp"
-                        android:src="@drawable/ic_spatial_audio_off_24"
-                        app:tint="?attr/colorPrimary"
-                        android:contentDescription="@null" />
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="@string/label_output_device"
+                        android:textAppearance="?attr/textAppearanceBodyMedium"
+                        android:textColor="?attr/colorOnSurfaceVariant" />
+
+                    <TextView
+                        android:id="@+id/textOutputDevice"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:ellipsize="end"
+                        android:fontFamily="sans-serif-medium"
+                        android:maxLines="1"
+                        android:textAppearance="?attr/textAppearanceBodyMedium"
+                        android:textColor="?attr/colorOnSurface"
+                        tools:text="Pixel Buds Pro · Bluetooth" />
+
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+            <!-- Spatializer 利用可否 (Middle) -->
+            <com.google.android.material.card.MaterialCardView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="2dp"
+                app:cardBackgroundColor="?attr/colorSurfaceContainerLow"
+                app:cardElevation="0dp"
+                app:shapeAppearanceOverlay="@style/ShapeAppearance.Expressive.GroupMiddle"
+                app:strokeWidth="0dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingHorizontal="18dp"
+                    android:paddingVertical="14dp">
+
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="@string/label_spatializer_available"
+                        android:textAppearance="?attr/textAppearanceBodyMedium"
+                        android:textColor="?attr/colorOnSurfaceVariant" />
 
                     <TextView
                         android:id="@+id/textSpatializerAvailable"
-                        android:layout_width="0dp"
+                        android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:layout_marginStart="14dp"
-                        android:textAppearance="?attr/textAppearanceBodyLarge"
+                        android:fontFamily="sans-serif-medium"
+                        android:textAppearance="?attr/textAppearanceBodyMedium"
                         android:textColor="?attr/colorOnSurface"
-                        tools:text="空間オーディオ利用可能" />
+                        tools:text="利用可能" />
 
-                    <ImageView
-                        android:id="@+id/statusSpatializerAvailable"
-                        android:layout_width="22dp"
-                        android:layout_height="22dp"
-                        android:src="@drawable/ic_check_circle_24"
-                        app:tint="?attr/colorPrimary"
-                        android:contentDescription="@null" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
-            <!-- Row 2 (Middle) -->
+            <!-- システム設定 (Middle) -->
             <com.google.android.material.card.MaterialCardView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginBottom="3dp"
-                app:cardElevation="0dp"
-                app:strokeWidth="0dp"
+                android:layout_marginBottom="2dp"
                 app:cardBackgroundColor="?attr/colorSurfaceContainerLow"
-                app:shapeAppearanceOverlay="@style/ShapeAppearance.Expressive.GroupMiddle">
+                app:cardElevation="0dp"
+                app:shapeAppearanceOverlay="@style/ShapeAppearance.Expressive.GroupMiddle"
+                app:strokeWidth="0dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
                     android:orientation="horizontal"
                     android:paddingHorizontal="18dp"
-                    android:paddingVertical="15dp"
-                    android:gravity="center_vertical">
+                    android:paddingVertical="14dp">
 
-                    <ImageView
-                        android:id="@+id/iconSpatializerEnabled"
-                        android:layout_width="24dp"
-                        android:layout_height="24dp"
-                        android:src="@drawable/ic_spatial_audio_24"
-                        app:tint="?attr/colorPrimary"
-                        android:contentDescription="@null" />
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="@string/label_spatializer_enabled"
+                        android:textAppearance="?attr/textAppearanceBodyMedium"
+                        android:textColor="?attr/colorOnSurfaceVariant" />
 
                     <TextView
                         android:id="@+id/textSpatializerEnabled"
-                        android:layout_width="0dp"
+                        android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:layout_marginStart="14dp"
-                        android:textAppearance="?attr/textAppearanceBodyLarge"
+                        android:fontFamily="sans-serif-medium"
+                        android:textAppearance="?attr/textAppearanceBodyMedium"
                         android:textColor="?attr/colorOnSurface"
-                        tools:text="空間オーディオ有効" />
+                        tools:text="有効" />
 
-                    <ImageView
-                        android:id="@+id/statusSpatializerEnabled"
-                        android:layout_width="22dp"
-                        android:layout_height="22dp"
-                        android:src="@drawable/ic_check_circle_24"
-                        app:tint="?attr/colorPrimary"
-                        android:contentDescription="@null" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
-            <!-- Row 3 (Middle) -->
+            <!-- 5.1ch 空間化 (Middle) -->
             <com.google.android.material.card.MaterialCardView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginBottom="3dp"
-                app:cardElevation="0dp"
-                app:strokeWidth="0dp"
+                android:layout_marginBottom="2dp"
                 app:cardBackgroundColor="?attr/colorSurfaceContainerLow"
-                app:shapeAppearanceOverlay="@style/ShapeAppearance.Expressive.GroupMiddle">
+                app:cardElevation="0dp"
+                app:shapeAppearanceOverlay="@style/ShapeAppearance.Expressive.GroupMiddle"
+                app:strokeWidth="0dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
                     android:orientation="horizontal"
                     android:paddingHorizontal="18dp"
-                    android:paddingVertical="15dp"
-                    android:gravity="center_vertical">
-
-                    <ImageView
-                        android:id="@+id/iconHeadTrackerAvailable"
-                        android:layout_width="24dp"
-                        android:layout_height="24dp"
-                        android:src="@drawable/ic_spatial_tracking_24"
-                        app:tint="?attr/colorPrimary"
-                        android:contentDescription="@null" />
-
-                    <TextView
-                        android:id="@+id/textHeadTrackerAvailable"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:layout_marginStart="14dp"
-                        android:textAppearance="?attr/textAppearanceBodyLarge"
-                        android:textColor="?attr/colorOnSurface"
-                        tools:text="ヘッドトラッキング利用可能" />
-
-                    <ImageView
-                        android:id="@+id/statusHeadTrackerAvailable"
-                        android:layout_width="22dp"
-                        android:layout_height="22dp"
-                        android:src="@drawable/ic_check_circle_24"
-                        app:tint="?attr/colorPrimary"
-                        android:contentDescription="@null" />
-                </LinearLayout>
-            </com.google.android.material.card.MaterialCardView>
-
-            <!-- Row 4 (Bottom) -->
-            <com.google.android.material.card.MaterialCardView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginBottom="20dp"
-                app:cardElevation="0dp"
-                app:strokeWidth="0dp"
-                app:cardBackgroundColor="?attr/colorSurfaceContainerLow"
-                app:shapeAppearanceOverlay="@style/ShapeAppearance.Expressive.GroupBottom">
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="horizontal"
-                    android:paddingHorizontal="18dp"
-                    android:paddingVertical="15dp"
-                    android:gravity="center_vertical">
-
-                    <ImageView
-                        android:layout_width="24dp"
-                        android:layout_height="24dp"
-                        android:src="@drawable/ic_surround_sound_24"
-                        app:tint="?attr/colorPrimary"
-                        android:contentDescription="@null" />
-
-                    <TextView
-                        android:id="@+id/textImmersiveLevel"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:layout_marginStart="14dp"
-                        android:textAppearance="?attr/textAppearanceBodyLarge"
-                        android:textColor="?attr/colorOnSurface"
-                        tools:text="マルチチャンネル空間化対応" />
-                </LinearLayout>
-            </com.google.android.material.card.MaterialCardView>
-
-            <!-- セクション: デバイス情報（Expressive セグメントグループ） -->
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginBottom="10dp"
-                android:paddingHorizontal="6dp"
-                android:text="@string/section_device_info"
-                android:textAppearance="?attr/textAppearanceTitleSmall"
-                android:fontFamily="sans-serif-medium"
-                android:textColor="?attr/colorPrimary" />
-
-            <!-- Device Info Row 1 (Top) -->
-            <com.google.android.material.card.MaterialCardView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginBottom="3dp"
-                app:cardElevation="0dp"
-                app:strokeWidth="0dp"
-                app:cardBackgroundColor="?attr/colorSurfaceContainerLow"
-                app:shapeAppearanceOverlay="@style/ShapeAppearance.Expressive.GroupTop">
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="horizontal"
-                    android:paddingHorizontal="18dp"
-                    android:paddingVertical="15dp">
+                    android:paddingVertical="14dp">
 
                     <TextView
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:text="@string/label_android_version"
+                        android:text="@string/label_can_spatialize_51"
                         android:textAppearance="?attr/textAppearanceBodyMedium"
                         android:textColor="?attr/colorOnSurfaceVariant" />
 
                     <TextView
-                        android:id="@+id/textApiLevel"
+                        android:id="@+id/textCanSpatialize51"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:textAppearance="?attr/textAppearanceBodyMedium"
                         android:fontFamily="sans-serif-medium"
-                        android:textColor="?attr/colorOnSurface"
-                        tools:text="Android 16 (API 36)" />
-                </LinearLayout>
-            </com.google.android.material.card.MaterialCardView>
-
-            <!-- Device Info Row 2 (Middle) -->
-            <com.google.android.material.card.MaterialCardView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginBottom="3dp"
-                app:cardElevation="0dp"
-                app:strokeWidth="0dp"
-                app:cardBackgroundColor="?attr/colorSurfaceContainerLow"
-                app:shapeAppearanceOverlay="@style/ShapeAppearance.Expressive.GroupMiddle">
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="horizontal"
-                    android:paddingHorizontal="18dp"
-                    android:paddingVertical="15dp">
-
-                    <TextView
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:text="@string/label_spatializer_api"
                         android:textAppearance="?attr/textAppearanceBodyMedium"
-                        android:textColor="?attr/colorOnSurfaceVariant" />
-
-                    <TextView
-                        android:id="@+id/textSpatializerSupport"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:textAppearance="?attr/textAppearanceBodyMedium"
-                        android:fontFamily="sans-serif-medium"
                         android:textColor="?attr/colorOnSurface"
                         tools:text="対応" />
+
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
-            <!-- Device Info Row 3 (Bottom) -->
+            <!-- 7.1ch 空間化 (Middle) -->
             <com.google.android.material.card.MaterialCardView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                app:cardElevation="0dp"
-                app:strokeWidth="0dp"
+                android:layout_marginBottom="2dp"
                 app:cardBackgroundColor="?attr/colorSurfaceContainerLow"
-                app:shapeAppearanceOverlay="@style/ShapeAppearance.Expressive.GroupBottom">
+                app:cardElevation="0dp"
+                app:shapeAppearanceOverlay="@style/ShapeAppearance.Expressive.GroupMiddle"
+                app:strokeWidth="0dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
                     android:orientation="horizontal"
                     android:paddingHorizontal="18dp"
-                    android:paddingVertical="15dp">
+                    android:paddingVertical="14dp">
+
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="@string/label_can_spatialize_71"
+                        android:textAppearance="?attr/textAppearanceBodyMedium"
+                        android:textColor="?attr/colorOnSurfaceVariant" />
+
+                    <TextView
+                        android:id="@+id/textCanSpatialize71"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="sans-serif-medium"
+                        android:textAppearance="?attr/textAppearanceBodyMedium"
+                        android:textColor="?attr/colorOnSurface"
+                        tools:text="対応" />
+
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+            <!-- ヘッドトラッキング (Middle) -->
+            <com.google.android.material.card.MaterialCardView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="2dp"
+                app:cardBackgroundColor="?attr/colorSurfaceContainerLow"
+                app:cardElevation="0dp"
+                app:shapeAppearanceOverlay="@style/ShapeAppearance.Expressive.GroupMiddle"
+                app:strokeWidth="0dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingHorizontal="18dp"
+                    android:paddingVertical="14dp">
 
                     <TextView
                         android:layout_width="0dp"
@@ -589,13 +327,51 @@
                         android:textColor="?attr/colorOnSurfaceVariant" />
 
                     <TextView
-                        android:id="@+id/textHeadTrackerSupport"
+                        android:id="@+id/textHeadTrackerAvailable"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:textAppearance="?attr/textAppearanceBodyMedium"
                         android:fontFamily="sans-serif-medium"
+                        android:textAppearance="?attr/textAppearanceBodyMedium"
                         android:textColor="?attr/colorOnSurface"
-                        tools:text="対応" />
+                        tools:text="利用可能" />
+
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+            <!-- イマーシブレベル (Bottom) -->
+            <com.google.android.material.card.MaterialCardView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                app:cardBackgroundColor="?attr/colorSurfaceContainerLow"
+                app:cardElevation="0dp"
+                app:shapeAppearanceOverlay="@style/ShapeAppearance.Expressive.GroupBottom"
+                app:strokeWidth="0dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingHorizontal="18dp"
+                    android:paddingVertical="14dp">
+
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="@string/label_immersive_level"
+                        android:textAppearance="?attr/textAppearanceBodyMedium"
+                        android:textColor="?attr/colorOnSurfaceVariant" />
+
+                    <TextView
+                        android:id="@+id/textImmersiveLevel"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="sans-serif-medium"
+                        android:textAppearance="?attr/textAppearanceBodyMedium"
+                        android:textColor="?attr/colorOnSurface"
+                        tools:text="マルチチャンネル空間化" />
+
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 

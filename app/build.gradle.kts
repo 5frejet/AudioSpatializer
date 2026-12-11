@@ -58,8 +58,9 @@ dependencies {
     implementation(libs.material)
     implementation(libs.androidx.dynamicanimation)
     implementation(libs.androidx.constraintlayout)
-    implementation(libs.androidx.navigation.fragment)
-    implementation(libs.androidx.navigation.ui)
+    // Unused dependencies commented out for leaner builds:
+    // implementation(libs.androidx.navigation.fragment)
+    // implementation(libs.androidx.navigation.ui)
     implementation(libs.androidx.viewpager2)
     implementation(libs.androidx.activity)
     implementation(libs.androidx.fragment.ktx)
@@ -72,9 +73,9 @@ dependencies {
     implementation(libs.androidx.media3.exoplayer)
     implementation(libs.androidx.media3.session)
     implementation(libs.androidx.media3.ui)
-    implementation("androidx.media:media:1.7.0")  // Legacy MediaSession support
-    implementation(libs.androidx.datastore.preferences)
-    implementation(libs.androidx.work.runtime.ktx)
+    implementation("androidx.media:media:1.7.0")  // Legacy MediaSession support for RealtimePlayerService
+    // implementation(libs.androidx.datastore.preferences)
+    // implementation(libs.androidx.work.runtime.ktx)
 
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)

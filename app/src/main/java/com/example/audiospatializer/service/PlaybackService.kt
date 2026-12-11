@@ -7,107 +7,73 @@ import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import com.example.audiospatializer.MainActivity
 
 /**
- * バックグラウンド再生対応のMediaSessionService
- * 
- * Media3を使用した音楽再生サービス。以下の機能を提供:
- * - MediaStyle通知の自動表示
- * - システムメディアコントロール（ロック画面、Bluetooth等）との連携
- * - バックグラウンド再生
- * - オーディオフォーカス管理
- * - ヘッドフォン抜き差し時の自動一時停止
- * 
- * 使用方法:
- * MediaControllerを使用してこのサービスに接続し、再生制御を行う。
- * 
- * @see MediaSession Media3のセッション管理
- * @see ExoPlayer 実際の再生を行うプレイヤー
+ * Android標準の空間オーディオ (Spatializer) に対応した Media3 MediaSessionService。
+ *
+ * 変換済みの 5.1ch / 7.1ch M4A トラックをマルチチャンネルのままシステム Spatializer へ出力し、
+ * OS標準の HRTF・ヘッドトラッキングおよびメディア通知と連携する。
  */
 @OptIn(UnstableApi::class)
 class PlaybackService : MediaSessionService() {
 
-    /** MediaSessionインスタンス */
     private var mediaSession: MediaSession? = null
 
-    /**
-     * サービス作成時の初期化
-     * 
-     * ExoPlayerとMediaSessionを作成し、再生準備を行う。
-     */
     override fun onCreate() {
         super.onCreate()
-        
-        // ExoPlayer作成（空間オーディオ対応設定）
-        val player = ExoPlayer.Builder(this)
-            .setAudioAttributes(
-                AudioAttributes.Builder()
-                    .setUsage(C.USAGE_MEDIA)           // メディア再生用途
-                    .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)  // 音楽コンテンツ
-                    .build(),
-                true  // handleAudioFocus: 他アプリとのオーディオフォーカス管理を自動化
-            )
-            .setHandleAudioBecomingNoisy(true)  // ヘッドフォン抜き差し時に自動一時停止
+
+        val trackSelector = DefaultTrackSelector(this).apply {
+            parameters = buildUponParameters()
+                // 単一マルチチャンネルトラックを強制ダウンミックスせず Android Spatializer へ渡す
+                .setConstrainAudioChannelCountToDeviceCapabilities(false)
+                .build()
+        }
+
+        val audioAttributes = AudioAttributes.Builder()
+            .setUsage(C.USAGE_MEDIA)
+            .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
+            .setSpatializationBehavior(C.SPATIALIZATION_BEHAVIOR_AUTO)
             .build()
 
-        // 通知タップ時にMainActivityを開くIntent
+        val player = ExoPlayer.Builder(this)
+            .setTrackSelector(trackSelector)
+            .setAudioAttributes(audioAttributes, true)
+            .setHandleAudioBecomingNoisy(true)
+            .build()
+
         val sessionActivityPendingIntent = PendingIntent.getActivity(
             this,
             0,
             Intent(this, MainActivity::class.java).apply {
-                flags = Intent.FLAG_ACTIVITY_SINGLE_TOP  // 既存のActivityを再利用
+                flags = Intent.FLAG_ACTIVITY_SINGLE_TOP
             },
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
 
-        // MediaSession作成（メディアコントロールの中核）
         mediaSession = MediaSession.Builder(this, player)
-            .setSessionActivity(sessionActivityPendingIntent)  // 通知タップ時のActivity
+            .setSessionActivity(sessionActivityPendingIntent)
             .build()
     }
 
-    /**
-     * MediaSessionを取得
-     * 
-     * 他のコンポーネント（MediaController等）がセッションに接続する際に呼ばれる。
-     * 
-     * @param controllerInfo 接続要求元の情報
-     * @return 接続を許可するセッション、拒否する場合はnull
-     */
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? {
         return mediaSession
     }
 
-    /**
-     * タスクが削除された時の処理
-     * 
-     * ユーザーがアプリをスワイプで終了した場合に呼ばれる。
-     * 再生中でない場合はサービスを停止してリソースを解放。
-     * 
-     * @param rootIntent 削除されたタスクのIntent
-     */
     override fun onTaskRemoved(rootIntent: Intent?) {
         val player = mediaSession?.player
-        if (player != null) {
-            // 再生中でない、またはメディアがない場合はサービス終了
-            if (!player.playWhenReady || player.mediaItemCount == 0) {
-                stopSelf()
-            }
+        if (player != null && (!player.playWhenReady || player.mediaItemCount == 0)) {
+            stopSelf()
         }
     }
 
-    /**
-     * サービス破棄時のクリーンアップ
-     * 
-     * プレイヤーとセッションを解放してリソースリークを防止。
-     */
     override fun onDestroy() {
         mediaSession?.run {
-            player.release()   // ExoPlayerのリソース解放
-            release()          // MediaSessionのリソース解放
+            player.release()
+            release()
             mediaSession = null
         }
         super.onDestroy()

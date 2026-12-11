@@ -1,16 +1,3 @@
-/**
- * AudioProcessor.kt
- *
- * 統合 DSP エンジン [SpatialUpmixEngine] を使用してステレオ音源を高品位な
- * 2chバイノーラル / 5.1ch / 7.1ch 空間オーディオ (AAC/M4A) に変換するプロセッサ。
- *
- * 主な改善点:
- * - 連続ステート IIR/遅延処理によりチャンク境界のクリックノイズを完全排除
- * - 入力ファイルのサンプルレート (44.1kHz / 48kHz 等) を保持しピッチずれを防止
- * - RIFF チャンク走査による堅牢な WAV パーサ（拡張ヘッダ・24bit/32bit Float対応）
- * - ゼロアロケーション再利用バッファ & 正確なサンプル長エンコード
- * - チャンネル数に応じた最適 AAC ビットレート (2ch: 256k / 5.1ch: 320k / 7.1ch: 384k)
- */
 package com.example.audiospatializer
 
 import android.content.Context
@@ -37,6 +24,10 @@ import java.util.Date
 import java.util.Locale
 import kotlin.coroutines.coroutineContext
 
+/**
+ * 統合 DSP エンジン [SpatialUpmixEngine] を使用してステレオ / バイノーラル音源を
+ * Android 標準 Spatializer 対応のマルチチャンネル AAC/M4A へ変換するプロセッサ。
+ */
 class AudioProcessor(private val context: Context) {
 
     companion object {
@@ -48,38 +39,31 @@ class AudioProcessor(private val context: Context) {
         private const val FINAL_DRAIN_TIMEOUT_US = 80000L
     }
 
-    /**
-     * 出力モード列挙型
-     */
     enum class OutputMode {
-        /** 2chバイノーラル（ヘッドフォン向けクロスフィード+空間拡張） */
+        /** 2chバイノーラル（後方互換） */
         HRTF_BINAURAL,
+        /** バイノーラル録音向け 強化5.1ch空間オーディオ (ITD/ILD保持 + ピンナ補正) */
+        HRTF_BINAURAL_ENHANCED,
         /** 5.1chサラウンド標準（後方互換） */
         HRTF_SURROUND_5_1,
-        /** 5.1chイマーシブ（適応型マトリクス + オールパスデコリレーション） */
+        /** 5.1chイマーシブ */
         HRTF_SURROUND_5_1_IMMERSIVE,
-        /** 5.1chシネマ（ボーカル定位強化 + 深層LFE + ワイドサラウンド） */
+        /** 5.1chシネマ */
         HRTF_SURROUND_5_1_CINEMA,
-        /** 5.1chスタジオ（原音忠実・タイト定位・控えめ残響） */
+        /** 5.1chスタジオ */
         HRTF_SURROUND_5_1_STUDIO,
-        /** 7.1chサラウンド（FL/FR/C/LFE/BL/BR/SL/SR） */
+        /** 7.1chサラウンド */
         HRTF_SURROUND_7_1,
-        /** 5.1ch高速（軽量LPF + 非対称Haas遅延 + ソフトリミッター） */
+        /** 5.1ch高速（後方互換） */
         HRTF_SURROUND_5_1_FAST
     }
 
-    /**
-     * 変換時の音響チューニングパラメータ
-     */
     data class SpatialTuning(
         val intensity: Float = 0.78f,
         val ambience: Float? = null,
         val bassBoost: Float = 0.50f
     )
 
-    /**
-     * 処理結果データクラス
-     */
     data class ProcessResult(
         val file: File,
         val sampleRate: Int,
@@ -103,6 +87,13 @@ class AudioProcessor(private val context: Context) {
             channelMask = AudioFormat.CHANNEL_OUT_STEREO,
             bitrate = 256_000,
             fileLabel = "binaural"
+        )
+        OutputMode.HRTF_BINAURAL_ENHANCED -> ModeSpec(
+            layout = SpatialUpmixEngine.ChannelLayout.SURROUND_5_1,
+            profile = SpatialUpmixEngine.Profile.BINAURAL_ENHANCED,
+            channelMask = AudioFormat.CHANNEL_OUT_5POINT1,
+            bitrate = 320_000,
+            fileLabel = "binaural_spatial"
         )
         OutputMode.HRTF_SURROUND_5_1 -> ModeSpec(
             layout = SpatialUpmixEngine.ChannelLayout.SURROUND_5_1,
@@ -148,9 +139,6 @@ class AudioProcessor(private val context: Context) {
         )
     }
 
-    /**
-     * オーディオ処理のメインエントリポイント
-     */
     suspend fun processAudio(
         inputUri: Uri,
         outputMode: OutputMode = OutputMode.HRTF_SURROUND_5_1_IMMERSIVE,
@@ -158,14 +146,11 @@ class AudioProcessor(private val context: Context) {
         progressCallback: (Int, String) -> Unit = { _, _ -> }
     ): ProcessResult? = withContext(Dispatchers.Default) {
         try {
-            Log.d(TAG, "処理開始: mode=$outputMode, tuning=$tuning, input=$inputUri")
             progressCallback(0, "準備中")
-
             val spec = specFor(outputMode)
             val outputFile = createOutputFile(inputUri, spec.fileLabel)
 
-            val isWav = isWavSource(inputUri)
-            val result = if (isWav) {
+            val result = if (isWavSource(inputUri)) {
                 processWavPipeline(inputUri, outputFile, outputMode, spec, tuning, progressCallback)
                     ?: processMediaCodecPipeline(inputUri, outputFile, outputMode, spec, tuning, progressCallback)
             } else {
@@ -174,42 +159,28 @@ class AudioProcessor(private val context: Context) {
 
             if (result != null) {
                 progressCallback(100, "完了")
-                Log.d(TAG, "処理完了: ${result.file.name} (${result.sampleRate}Hz, ${result.channelCount}ch)")
-            } else {
-                if (outputFile.exists() && outputFile.length() == 0L) {
-                    outputFile.delete()
-                }
+            } else if (outputFile.exists() && outputFile.length() == 0L) {
+                outputFile.delete()
             }
             result
         } catch (e: Exception) {
-            Log.e(TAG, "処理エラー", e)
+            Log.e(TAG, "Audio processing failed", e)
             null
         }
     }
 
     private fun isWavSource(uri: Uri): Boolean {
-        val mime = try {
-            context.contentResolver.getType(uri)?.lowercase(Locale.ROOT)
-        } catch (_: Exception) {
-            null
-        }
+        val mime = runCatching { context.contentResolver.getType(uri)?.lowercase(Locale.ROOT) }.getOrNull()
         if (mime == "audio/wav" || mime == "audio/x-wav" || mime == "audio/wave") return true
-
         val displayName = resolveDisplayName(uri)?.lowercase(Locale.ROOT)
-        if (displayName?.endsWith(".wav") == true) return true
-
-        return uri.toString().lowercase(Locale.ROOT).endsWith(".wav")
+        return displayName?.endsWith(".wav") == true || uri.toString().lowercase(Locale.ROOT).endsWith(".wav")
     }
 
-    private fun resolveDisplayName(uri: Uri): String? {
-        return try {
-            context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
-                if (c.moveToFirst()) c.getString(0) else null
-            }
-        } catch (_: Exception) {
-            null
+    private fun resolveDisplayName(uri: Uri): String? = runCatching {
+        context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+            if (c.moveToFirst()) c.getString(0) else null
         }
-    }
+    }.getOrNull()
 
     private fun createOutputFile(inputUri: Uri, modeLabel: String): File {
         val rawName = resolveDisplayName(inputUri)
@@ -230,11 +201,156 @@ class AudioProcessor(private val context: Context) {
     }
 
     // =========================================================================
-    // WAV パイプライン (チャンク走査 + 連続ステートDSP)
+    // 共通 AAC エンコーダセッション（WAV / MediaCodec パイプライン共用）
+    // =========================================================================
+
+    private inner class AacEncodeSession(
+        outputFile: File,
+        private val sampleRate: Int,
+        private val outChannels: Int,
+        channelMask: Int,
+        bitrate: Int
+    ) {
+        private val encoder: MediaCodec = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_AUDIO_AAC).apply {
+            configure(
+                createAacFormat(sampleRate, outChannels, channelMask, bitrate),
+                null,
+                null,
+                MediaCodec.CONFIGURE_FLAG_ENCODE
+            )
+            start()
+        }
+        private val muxer: MediaMuxer = MediaMuxer(outputFile.absolutePath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+        private val bufferInfo = MediaCodec.BufferInfo()
+        private val pcmBuffer = ShortArray(ENCODER_FRAME_BUFFER_SIZE * outChannels)
+
+        private var pcmPos = 0
+        private var encodedFrames = 0L
+        private var trackIndex = -1
+        private var muxerStarted = false
+
+        fun writeInterleavedFloat(samples: FloatArray, frameCount: Int) {
+            val sampleCount = frameCount * outChannels
+            var idx = 0
+            while (idx < sampleCount) {
+                val toCopy = minOf(pcmBuffer.size - pcmPos, sampleCount - idx)
+                for (k in 0 until toCopy) {
+                    val s = samples[idx + k].coerceIn(-1f, 1f)
+                    pcmBuffer[pcmPos + k] = (s * 32767f).toInt().toShort()
+                }
+                pcmPos += toCopy
+                idx += toCopy
+
+                if (pcmPos >= pcmBuffer.size) {
+                    flushPcmBuffer()
+                }
+            }
+        }
+
+        fun finish() {
+            if (pcmPos > 0) {
+                flushPcmBuffer()
+            }
+            sendEosAndDrain()
+        }
+
+        fun release() {
+            runCatching { encoder.stop() }
+            runCatching { encoder.release() }
+            runCatching { if (muxerStarted) muxer.stop() }
+            runCatching { muxer.release() }
+        }
+
+        private fun flushPcmBuffer() {
+            val ptsUs = (encodedFrames * 1_000_000L) / sampleRate
+            var offset = 0
+            while (offset < pcmPos) {
+                val inIdx = encoder.dequeueInputBuffer(CODEC_TIMEOUT_US)
+                if (inIdx >= 0) {
+                    val inBuf = encoder.getInputBuffer(inIdx)!!
+                    inBuf.clear()
+                    inBuf.order(ByteOrder.LITTLE_ENDIAN)
+                    val maxShorts = inBuf.capacity() / 2
+                    val chunk = minOf(maxShorts, pcmPos - offset)
+                    for (i in 0 until chunk) {
+                        inBuf.putShort(pcmBuffer[offset + i])
+                    }
+                    encoder.queueInputBuffer(inIdx, 0, chunk * 2, ptsUs, 0)
+                    offset += chunk
+                }
+                drainNonBlocking()
+            }
+            encodedFrames += pcmPos / outChannels
+            pcmPos = 0
+        }
+
+        private fun drainNonBlocking() {
+            while (true) {
+                val outIdx = encoder.dequeueOutputBuffer(bufferInfo, 0)
+                when {
+                    outIdx == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> startMuxerIfNeeded()
+                    outIdx >= 0 -> {
+                        writeEncodedSample(outIdx)
+                        val isEos = (bufferInfo.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0
+                        encoder.releaseOutputBuffer(outIdx, false)
+                        if (isEos) break
+                    }
+                    else -> break
+                }
+            }
+        }
+
+        private fun sendEosAndDrain() {
+            for (attempt in 0 until 20) {
+                val inIdx = encoder.dequeueInputBuffer(CODEC_TIMEOUT_US)
+                if (inIdx >= 0) {
+                    encoder.queueInputBuffer(inIdx, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
+                    break
+                }
+                drainNonBlocking()
+            }
+
+            var retries = 0
+            while (retries < 120) {
+                val outIdx = encoder.dequeueOutputBuffer(bufferInfo, FINAL_DRAIN_TIMEOUT_US)
+                when {
+                    outIdx == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> startMuxerIfNeeded()
+                    outIdx >= 0 -> {
+                        writeEncodedSample(outIdx)
+                        val isEos = (bufferInfo.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0
+                        encoder.releaseOutputBuffer(outIdx, false)
+                        if (isEos) break
+                    }
+                    else -> retries++
+                }
+            }
+        }
+
+        private fun startMuxerIfNeeded() {
+            if (!muxerStarted) {
+                trackIndex = muxer.addTrack(encoder.outputFormat)
+                muxer.start()
+                muxerStarted = true
+            }
+        }
+
+        private fun writeEncodedSample(outIdx: Int) {
+            val outBuf = encoder.getOutputBuffer(outIdx) ?: return
+            val isConfig = (bufferInfo.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG) != 0
+            if (!isConfig && muxerStarted && trackIndex >= 0 && bufferInfo.size > 0) {
+                outBuf.position(bufferInfo.offset)
+                outBuf.limit(bufferInfo.offset + bufferInfo.size)
+                muxer.writeSampleData(trackIndex, outBuf, bufferInfo)
+            }
+        }
+    }
+
+    // =========================================================================
+    // WAV パイプライン
     // =========================================================================
 
     private data class WavHeader(
-        val audioFormat: Int, // 1 = PCM, 3 = IEEE Float
+        val audioFormat: Int,
         val channels: Int,
         val sampleRate: Int,
         val bitsPerSample: Int,
@@ -244,9 +360,9 @@ class AudioProcessor(private val context: Context) {
     private fun parseWavHeader(input: InputStream): WavHeader? {
         val riff = ByteArray(12)
         if (readFully(input, riff) != 12) return null
-        val riffId = String(riff, 0, 4, Charsets.US_ASCII)
-        val waveId = String(riff, 8, 4, Charsets.US_ASCII)
-        if (riffId != "RIFF" || waveId != "WAVE") return null
+        if (String(riff, 0, 4, Charsets.US_ASCII) != "RIFF" ||
+            String(riff, 8, 4, Charsets.US_ASCII) != "WAVE"
+        ) return null
 
         var audioFormat = 1
         var channels = 0
@@ -268,7 +384,6 @@ class AudioProcessor(private val context: Context) {
                     channels = bb.getShort(2).toInt() and 0xFFFF
                     sampleRate = bb.getInt(4)
                     bitsPerSample = bb.getShort(14).toInt() and 0xFFFF
-                    // WAVE_FORMAT_EXTENSIBLE (0xFFFE) の場合、サブフォーマットの先頭2バイトを参照
                     if (audioFormat == 0xFFFE && chunkSize >= 40) {
                         audioFormat = bb.getShort(24).toInt() and 0xFFFF
                     }
@@ -281,8 +396,7 @@ class AudioProcessor(private val context: Context) {
                     return WavHeader(audioFormat, channels, sampleRate, bitsPerSample, chunkSize)
                 }
                 else -> {
-                    val toSkip = chunkSize + (chunkSize and 1L)
-                    if (!skipBytes(input, toSkip)) return null
+                    if (!skipBytes(input, chunkSize + (chunkSize and 1L))) return null
                 }
             }
         }
@@ -323,13 +437,9 @@ class AudioProcessor(private val context: Context) {
         tuning: SpatialTuning,
         progressCallback: (Int, String) -> Unit
     ): ProcessResult? {
-        var encoder: MediaCodec? = null
-        var muxer: MediaMuxer? = null
-        var trackIndex = -1
-        var muxerStarted = false
-
         val rawStream = context.contentResolver.openInputStream(inputUri) ?: return null
         val inputStream = BufferedInputStream(rawStream, 65536)
+        var encodeSession: AacEncodeSession? = null
 
         try {
             val header = parseWavHeader(inputStream) ?: return null
@@ -341,25 +451,14 @@ class AudioProcessor(private val context: Context) {
             val outSampleRate = normalizeAacSampleRate(header.sampleRate)
             val outChannels = spec.layout.channelCount
 
-            Log.d(TAG, "WAV解析: fmt=${header.audioFormat}, ${header.channels}ch, ${header.sampleRate}Hz (out=${outSampleRate}Hz), ${header.bitsPerSample}bit")
-
             val engine = createEngine(outSampleRate, spec, tuning)
-            val encodeFormat = createAacFormat(outSampleRate, outChannels, spec.channelMask, spec.bitrate)
-            encoder = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_AUDIO_AAC).apply {
-                configure(encodeFormat, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
-                start()
-            }
-            muxer = MediaMuxer(outputFile.absolutePath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+            encodeSession = AacEncodeSession(outputFile, outSampleRate, outChannels, spec.channelMask, spec.bitrate)
 
-            val bufferInfo = MediaCodec.BufferInfo()
             val readBuffer = ByteArray(DSP_CHUNK_FRAMES * frameByteSize)
             val stereoFloat = FloatArray(DSP_CHUNK_FRAMES * 2)
             val outFloat = FloatArray(DSP_CHUNK_FRAMES * outChannels)
-            val encoderPcm = ShortArray(ENCODER_FRAME_BUFFER_SIZE * outChannels)
-            var encoderPos = 0
 
             var framesProcessed = 0L
-            var encodedFrames = 0L
             var remainingDataBytes = header.dataSize
             var lastReportedProgress = -1
 
@@ -378,39 +477,13 @@ class AudioProcessor(private val context: Context) {
                     val left = decodeWavSample(readBuffer, frameBase, bytesPerSample, header.bitsPerSample, header.audioFormat)
                     val right = if (header.channels >= 2) {
                         decodeWavSample(readBuffer, frameBase + 1, bytesPerSample, header.bitsPerSample, header.audioFormat)
-                    } else {
-                        left
-                    }
+                    } else left
                     stereoFloat[f * 2] = left
                     stereoFloat[f * 2 + 1] = right
                 }
 
-                // 連続ステートDSP処理（チャンク境界ノイズなし）
                 engine.processInterleaved(stereoFloat, outFloat, framesRead, spec.layout)
-
-                val sampleCount = framesRead * outChannels
-                var idx = 0
-                while (idx < sampleCount) {
-                    val spaceLeft = encoderPcm.size - encoderPos
-                    val toCopy = minOf(spaceLeft, sampleCount - idx)
-                    for (k in 0 until toCopy) {
-                        val s = outFloat[idx + k].coerceIn(-1f, 1f)
-                        encoderPcm[encoderPos + k] = (s * 32767f).toInt().toShort()
-                    }
-                    encoderPos += toCopy
-                    idx += toCopy
-
-                    if (encoderPos >= encoderPcm.size) {
-                        val ptsUs = (encodedFrames * 1_000_000L) / outSampleRate
-                        val state = feedAndDrainEncoder(
-                            encoder, muxer, encoderPcm, encoderPos, ptsUs, bufferInfo, trackIndex, muxerStarted
-                        )
-                        trackIndex = state.first
-                        muxerStarted = state.second
-                        encodedFrames += encoderPos / outChannels
-                        encoderPos = 0
-                    }
-                }
+                encodeSession.writeInterleavedFloat(outFloat, framesRead)
 
                 framesProcessed += framesRead
                 val progress = ((framesProcessed * 99L) / totalFrames).toInt().coerceIn(0, 99)
@@ -420,18 +493,8 @@ class AudioProcessor(private val context: Context) {
                 }
             }
 
-            if (encoderPos > 0) {
-                val ptsUs = (encodedFrames * 1_000_000L) / outSampleRate
-                val state = feedAndDrainEncoder(
-                    encoder, muxer, encoderPcm, encoderPos, ptsUs, bufferInfo, trackIndex, muxerStarted
-                )
-                trackIndex = state.first
-                muxerStarted = state.second
-            }
-
             progressCallback(99, "仕上げ中")
-            val finalState = finishEncoder(encoder, muxer, bufferInfo, trackIndex, muxerStarted)
-            muxerStarted = finalState.second
+            encodeSession.finish()
 
             return ProcessResult(
                 file = outputFile,
@@ -441,14 +504,11 @@ class AudioProcessor(private val context: Context) {
                 outputMode = outputMode
             )
         } catch (e: Exception) {
-            Log.e(TAG, "WAVパイプラインエラー", e)
+            Log.e(TAG, "WAV pipeline error", e)
             return null
         } finally {
-            try { inputStream.close() } catch (_: Exception) {}
-            try { encoder?.stop() } catch (_: Exception) {}
-            try { encoder?.release() } catch (_: Exception) {}
-            try { if (muxerStarted) muxer?.stop() } catch (_: Exception) {}
-            try { muxer?.release() } catch (_: Exception) {}
+            runCatching { inputStream.close() }
+            encodeSession?.release()
         }
     }
 
@@ -469,30 +529,15 @@ class AudioProcessor(private val context: Context) {
         }
         return when (bitsPerSample) {
             8 -> ((buffer[offset].toInt() and 0xFF) - 128) / 128f
-            16 -> {
-                val low = buffer[offset].toInt() and 0xFF
-                val high = buffer[offset + 1].toInt()
-                ((high shl 8) or low).toShort().toFloat() / 32768f
-            }
-            24 -> {
-                val low = buffer[offset].toInt() and 0xFF
-                val mid = buffer[offset + 1].toInt() and 0xFF
-                val high = buffer[offset + 2].toInt()
-                ((high shl 16) or (mid shl 8) or low) / 8388608f
-            }
-            32 -> {
-                val b0 = buffer[offset].toInt() and 0xFF
-                val b1 = buffer[offset + 1].toInt() and 0xFF
-                val b2 = buffer[offset + 2].toInt() and 0xFF
-                val b3 = buffer[offset + 3].toInt()
-                ((b3 shl 24) or (b2 shl 16) or (b1 shl 8) or b0) / 2147483648f
-            }
+            16 -> (((buffer[offset + 1].toInt()) shl 8) or (buffer[offset].toInt() and 0xFF)).toShort().toFloat() / 32768f
+            24 -> (((buffer[offset + 2].toInt()) shl 16) or ((buffer[offset + 1].toInt() and 0xFF) shl 8) or (buffer[offset].toInt() and 0xFF)) / 8388608f
+            32 -> (((buffer[offset + 3].toInt()) shl 24) or ((buffer[offset + 2].toInt() and 0xFF) shl 16) or ((buffer[offset + 1].toInt() and 0xFF) shl 8) or (buffer[offset].toInt() and 0xFF)) / 2147483648f
             else -> 0f
         }
     }
 
     // =========================================================================
-    // MediaCodec パイプライン (MP3 / AAC / FLAC / M4A / OGG 等)
+    // MediaCodec パイプライン (MP3 / AAC / FLAC / M4A / OGG)
     // =========================================================================
 
     private suspend fun processMediaCodecPipeline(
@@ -505,11 +550,7 @@ class AudioProcessor(private val context: Context) {
     ): ProcessResult? {
         var extractor: MediaExtractor? = null
         var decoder: MediaCodec? = null
-        var encoder: MediaCodec? = null
-        var muxer: MediaMuxer? = null
-        var trackIndex = -1
-        var muxerStarted = false
-
+        var encodeSession: AacEncodeSession? = null
         val afd = context.contentResolver.openAssetFileDescriptor(inputUri, "r") ?: return null
 
         try {
@@ -521,27 +562,20 @@ class AudioProcessor(private val context: Context) {
             var inputFormat: MediaFormat? = null
             for (i in 0 until extractor.trackCount) {
                 val fmt = extractor.getTrackFormat(i)
-                val mime = fmt.getString(MediaFormat.KEY_MIME) ?: ""
-                if (mime.startsWith("audio/")) {
+                if ((fmt.getString(MediaFormat.KEY_MIME) ?: "").startsWith("audio/")) {
                     audioTrackIndex = i
                     inputFormat = fmt
                     break
                 }
             }
-
-            if (audioTrackIndex < 0 || inputFormat == null) {
-                Log.e(TAG, "オーディオトラックが見つかりません")
-                return null
-            }
+            if (audioTrackIndex < 0 || inputFormat == null) return null
 
             extractor.selectTrack(audioTrackIndex)
             val inputMime = inputFormat.getString(MediaFormat.KEY_MIME) ?: return null
             var inputChannels = inputFormat.getInteger(MediaFormat.KEY_CHANNEL_COUNT).coerceAtLeast(1)
             val rawSampleRate = if (inputFormat.containsKey(MediaFormat.KEY_SAMPLE_RATE)) {
                 inputFormat.getInteger(MediaFormat.KEY_SAMPLE_RATE)
-            } else {
-                DEFAULT_SAMPLE_RATE
-            }
+            } else DEFAULT_SAMPLE_RATE
             val durationUs = if (inputFormat.containsKey(MediaFormat.KEY_DURATION)) {
                 inputFormat.getLong(MediaFormat.KEY_DURATION)
             } else 0L
@@ -549,34 +583,21 @@ class AudioProcessor(private val context: Context) {
             var activeSampleRate = normalizeAacSampleRate(rawSampleRate)
             val outChannels = spec.layout.channelCount
 
-            Log.d(TAG, "MediaCodec入力: $inputMime, ${inputChannels}ch, ${rawSampleRate}Hz -> 出力 ${activeSampleRate}Hz ${outChannels}ch")
-
             decoder = MediaCodec.createDecoderByType(inputMime).apply {
                 configure(inputFormat, null, null, 0)
                 start()
             }
 
-            val encodeFormat = createAacFormat(activeSampleRate, outChannels, spec.channelMask, spec.bitrate)
-            encoder = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_AUDIO_AAC).apply {
-                configure(encodeFormat, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
-                start()
-            }
-            muxer = MediaMuxer(outputFile.absolutePath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
-
+            encodeSession = AacEncodeSession(outputFile, activeSampleRate, outChannels, spec.channelMask, spec.bitrate)
             val engine = createEngine(activeSampleRate, spec, tuning)
             val decBufferInfo = MediaCodec.BufferInfo()
-            val encBufferInfo = MediaCodec.BufferInfo()
 
             val stereoChunk = FloatArray(DSP_CHUNK_FRAMES * 2)
             val outFloatChunk = FloatArray(DSP_CHUNK_FRAMES * outChannels)
-            val encoderPcm = ShortArray(ENCODER_FRAME_BUFFER_SIZE * outChannels)
             var chunkFrames = 0
-            var encoderPos = 0
-
             var inputDone = false
             var decoderDone = false
             var totalFrames = 0L
-            var encodedFrames = 0L
             var lastReportedProgress = -1
 
             while (coroutineContext.isActive && !decoderDone) {
@@ -604,45 +625,20 @@ class AudioProcessor(private val context: Context) {
                         outBuf.order(ByteOrder.LITTLE_ENDIAN)
                         val shortBuf = outBuf.asShortBuffer()
 
-                        val totalSamplesInBuf = decBufferInfo.size / 2
-                        val framesInBuf = totalSamplesInBuf / inputChannels
-
+                        val framesInBuf = (decBufferInfo.size / 2) / inputChannels
                         for (f in 0 until framesInBuf) {
                             val base = f * inputChannels
                             val left = shortBuf.get(base).toFloat() * (1f / 32768f)
                             val right = if (inputChannels >= 2) {
                                 shortBuf.get(base + 1).toFloat() * (1f / 32768f)
-                            } else {
-                                left
-                            }
+                            } else left
                             stereoChunk[chunkFrames * 2] = left
                             stereoChunk[chunkFrames * 2 + 1] = right
                             chunkFrames++
 
                             if (chunkFrames >= DSP_CHUNK_FRAMES) {
                                 engine.processInterleaved(stereoChunk, outFloatChunk, chunkFrames, spec.layout)
-                                val sampleCount = chunkFrames * outChannels
-                                var k = 0
-                                while (k < sampleCount) {
-                                    val copyLen = minOf(encoderPcm.size - encoderPos, sampleCount - k)
-                                    for (j in 0 until copyLen) {
-                                        val s = outFloatChunk[k + j].coerceIn(-1f, 1f)
-                                        encoderPcm[encoderPos + j] = (s * 32767f).toInt().toShort()
-                                    }
-                                    encoderPos += copyLen
-                                    k += copyLen
-
-                                    if (encoderPos >= encoderPcm.size) {
-                                        val ptsUs = (encodedFrames * 1_000_000L) / activeSampleRate
-                                        val state = feedAndDrainEncoder(
-                                            encoder, muxer, encoderPcm, encoderPos, ptsUs, encBufferInfo, trackIndex, muxerStarted
-                                        )
-                                        trackIndex = state.first
-                                        muxerStarted = state.second
-                                        encodedFrames += encoderPos / outChannels
-                                        encoderPos = 0
-                                    }
-                                }
+                                encodeSession.writeInterleavedFloat(outFloatChunk, chunkFrames)
                                 totalFrames += chunkFrames
                                 chunkFrames = 0
                             }
@@ -659,7 +655,6 @@ class AudioProcessor(private val context: Context) {
                                 progressCallback(progress, "空間化中")
                             }
                         }
-
                         if (isEos) decoderDone = true
                     }
                     outIdx == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
@@ -678,46 +673,14 @@ class AudioProcessor(private val context: Context) {
                 }
             }
 
-            // 残りフレームをフラッシュ
             if (chunkFrames > 0) {
                 engine.processInterleaved(stereoChunk, outFloatChunk, chunkFrames, spec.layout)
-                val sampleCount = chunkFrames * outChannels
-                var k = 0
-                while (k < sampleCount) {
-                    val copyLen = minOf(encoderPcm.size - encoderPos, sampleCount - k)
-                    for (j in 0 until copyLen) {
-                        val s = outFloatChunk[k + j].coerceIn(-1f, 1f)
-                        encoderPcm[encoderPos + j] = (s * 32767f).toInt().toShort()
-                    }
-                    encoderPos += copyLen
-                    k += copyLen
-
-                    if (encoderPos >= encoderPcm.size) {
-                        val ptsUs = (encodedFrames * 1_000_000L) / activeSampleRate
-                        val state = feedAndDrainEncoder(
-                            encoder, muxer, encoderPcm, encoderPos, ptsUs, encBufferInfo, trackIndex, muxerStarted
-                        )
-                        trackIndex = state.first
-                        muxerStarted = state.second
-                        encodedFrames += encoderPos / outChannels
-                        encoderPos = 0
-                    }
-                }
+                encodeSession.writeInterleavedFloat(outFloatChunk, chunkFrames)
                 totalFrames += chunkFrames
             }
 
-            if (encoderPos > 0) {
-                val ptsUs = (encodedFrames * 1_000_000L) / activeSampleRate
-                val state = feedAndDrainEncoder(
-                    encoder, muxer, encoderPcm, encoderPos, ptsUs, encBufferInfo, trackIndex, muxerStarted
-                )
-                trackIndex = state.first
-                muxerStarted = state.second
-            }
-
             progressCallback(99, "仕上げ中")
-            val finalState = finishEncoder(encoder, muxer, encBufferInfo, trackIndex, muxerStarted)
-            muxerStarted = finalState.second
+            encodeSession.finish()
 
             return ProcessResult(
                 file = outputFile,
@@ -727,28 +690,20 @@ class AudioProcessor(private val context: Context) {
                 outputMode = outputMode
             )
         } catch (e: Exception) {
-            Log.e(TAG, "MediaCodec処理エラー", e)
+            Log.e(TAG, "MediaCodec pipeline error", e)
             return null
         } finally {
-            try { afd.close() } catch (_: Exception) {}
-            try { decoder?.stop() } catch (_: Exception) {}
-            try { decoder?.release() } catch (_: Exception) {}
-            try { encoder?.stop() } catch (_: Exception) {}
-            try { encoder?.release() } catch (_: Exception) {}
-            try { if (muxerStarted) muxer?.stop() } catch (_: Exception) {}
-            try { muxer?.release() } catch (_: Exception) {}
-            try { extractor?.release() } catch (_: Exception) {}
+            runCatching { afd.close() }
+            runCatching { decoder?.stop() }
+            runCatching { decoder?.release() }
+            encodeSession?.release()
+            runCatching { extractor?.release() }
         }
     }
 
-    // =========================================================================
-    // AAC エンコーダ & Muxer ヘルパー
-    // =========================================================================
-
     private fun normalizeAacSampleRate(rate: Int): Int {
         val validRates = intArrayOf(8000, 11025, 12000, 16000, 22050, 24000, 32000, 44100, 48000)
-        if (rate in validRates) return rate
-        return if (rate >= 46000) 48000 else 44100
+        return if (rate in validRates) rate else if (rate >= 46000) 48000 else 44100
     }
 
     private fun createAacFormat(sampleRate: Int, channelCount: Int, channelMask: Int, bitrate: Int): MediaFormat {
@@ -758,135 +713,5 @@ class AudioProcessor(private val context: Context) {
             setInteger(MediaFormat.KEY_CHANNEL_MASK, channelMask)
             setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, ENCODER_FRAME_BUFFER_SIZE * channelCount * 4)
         }
-    }
-
-    private fun feedAndDrainEncoder(
-        encoder: MediaCodec,
-        muxer: MediaMuxer,
-        pcm: ShortArray,
-        sampleCount: Int,
-        ptsUs: Long,
-        bufferInfo: MediaCodec.BufferInfo,
-        currentTrackIndex: Int,
-        currentMuxerStarted: Boolean
-    ): Pair<Int, Boolean> {
-        var trackIndex = currentTrackIndex
-        var muxerStarted = currentMuxerStarted
-
-        var offset = 0
-        while (offset < sampleCount) {
-            val inIdx = encoder.dequeueInputBuffer(CODEC_TIMEOUT_US)
-            if (inIdx >= 0) {
-                val inBuf = encoder.getInputBuffer(inIdx)!!
-                inBuf.clear()
-                inBuf.order(ByteOrder.LITTLE_ENDIAN)
-                val maxShorts = inBuf.capacity() / 2
-                val chunk = minOf(maxShorts, sampleCount - offset)
-                for (i in 0 until chunk) {
-                    inBuf.putShort(pcm[offset + i])
-                }
-                encoder.queueInputBuffer(inIdx, 0, chunk * 2, ptsUs, 0)
-                offset += chunk
-            }
-            val drained = drainEncoderNonBlocking(encoder, muxer, bufferInfo, trackIndex, muxerStarted)
-            trackIndex = drained.first
-            muxerStarted = drained.second
-        }
-        return Pair(trackIndex, muxerStarted)
-    }
-
-    private fun drainEncoderNonBlocking(
-        encoder: MediaCodec,
-        muxer: MediaMuxer,
-        bufferInfo: MediaCodec.BufferInfo,
-        currentTrackIndex: Int,
-        currentMuxerStarted: Boolean
-    ): Pair<Int, Boolean> {
-        var trackIndex = currentTrackIndex
-        var muxerStarted = currentMuxerStarted
-
-        while (true) {
-            val outIdx = encoder.dequeueOutputBuffer(bufferInfo, 0)
-            when {
-                outIdx == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
-                    if (!muxerStarted) {
-                        trackIndex = muxer.addTrack(encoder.outputFormat)
-                        muxer.start()
-                        muxerStarted = true
-                    }
-                }
-                outIdx >= 0 -> {
-                    val outBuf = encoder.getOutputBuffer(outIdx)!!
-                    val isConfig = (bufferInfo.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG) != 0
-                    if (!isConfig && muxerStarted && trackIndex >= 0 && bufferInfo.size > 0) {
-                        outBuf.position(bufferInfo.offset)
-                        outBuf.limit(bufferInfo.offset + bufferInfo.size)
-                        muxer.writeSampleData(trackIndex, outBuf, bufferInfo)
-                    }
-                    val isEos = (bufferInfo.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0
-                    encoder.releaseOutputBuffer(outIdx, false)
-                    if (isEos) break
-                }
-                else -> break
-            }
-        }
-        return Pair(trackIndex, muxerStarted)
-    }
-
-    private fun finishEncoder(
-        encoder: MediaCodec,
-        muxer: MediaMuxer,
-        bufferInfo: MediaCodec.BufferInfo,
-        currentTrackIndex: Int,
-        currentMuxerStarted: Boolean
-    ): Pair<Int, Boolean> {
-        var trackIndex = currentTrackIndex
-        var muxerStarted = currentMuxerStarted
-
-        // EOS送信
-        var eosQueued = false
-        for (attempt in 0 until 20) {
-            val inIdx = encoder.dequeueInputBuffer(CODEC_TIMEOUT_US)
-            if (inIdx >= 0) {
-                encoder.queueInputBuffer(inIdx, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
-                eosQueued = true
-                break
-            }
-            val drained = drainEncoderNonBlocking(encoder, muxer, bufferInfo, trackIndex, muxerStarted)
-            trackIndex = drained.first
-            muxerStarted = drained.second
-        }
-        if (!eosQueued) {
-            Log.w(TAG, "エンコーダEOSキュー失敗")
-        }
-
-        // 完全ドレイン
-        var retries = 0
-        while (retries < 120) {
-            val outIdx = encoder.dequeueOutputBuffer(bufferInfo, FINAL_DRAIN_TIMEOUT_US)
-            when {
-                outIdx == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
-                    if (!muxerStarted) {
-                        trackIndex = muxer.addTrack(encoder.outputFormat)
-                        muxer.start()
-                        muxerStarted = true
-                    }
-                }
-                outIdx >= 0 -> {
-                    val outBuf = encoder.getOutputBuffer(outIdx)!!
-                    val isConfig = (bufferInfo.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG) != 0
-                    if (!isConfig && muxerStarted && trackIndex >= 0 && bufferInfo.size > 0) {
-                        outBuf.position(bufferInfo.offset)
-                        outBuf.limit(bufferInfo.offset + bufferInfo.size)
-                        muxer.writeSampleData(trackIndex, outBuf, bufferInfo)
-                    }
-                    val isEos = (bufferInfo.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0
-                    encoder.releaseOutputBuffer(outIdx, false)
-                    if (isEos) break
-                }
-                else -> retries++
-            }
-        }
-        return Pair(trackIndex, muxerStarted)
     }
 }

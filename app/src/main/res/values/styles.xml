@@ -1,49 +1,49 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Material 3 Expressive Shape Appearances -->
+    <!-- Minimalist Material 3 Shapes -->
     <style name="ShapeAppearance.Expressive.CardHero" parent="ShapeAppearance.Material3.Corner.ExtraLarge">
-        <item name="cornerSize">32dp</item>
+        <item name="cornerSize">24dp</item>
     </style>
 
-    <style name="ShapeAppearance.Expressive.CardLarge" parent="ShapeAppearance.Material3.Corner.ExtraLarge">
-        <item name="cornerSize">26dp</item>
-    </style>
-
-    <style name="ShapeAppearance.Expressive.CardMedium" parent="ShapeAppearance.Material3.Corner.Large">
+    <style name="ShapeAppearance.Expressive.CardLarge" parent="ShapeAppearance.Material3.Corner.Large">
         <item name="cornerSize">20dp</item>
     </style>
 
-    <style name="ShapeAppearance.Expressive.SquircleIcon" parent="ShapeAppearance.Material3.Corner.Large">
-        <item name="cornerSize">18dp</item>
+    <style name="ShapeAppearance.Expressive.CardMedium" parent="ShapeAppearance.Material3.Corner.Medium">
+        <item name="cornerSize">16dp</item>
+    </style>
+
+    <style name="ShapeAppearance.Expressive.SquircleIcon" parent="ShapeAppearance.Material3.Corner.Medium">
+        <item name="cornerSize">14dp</item>
     </style>
 
     <style name="ShapeAppearance.Expressive.Pill" parent="ShapeAppearance.Material3.Corner.Full">
         <item name="cornerSize">50%</item>
     </style>
 
-    <!-- Segmented Grouped List Shapes (Signature Material 3 Expressive) -->
+    <!-- Grouped Diagnostic Rows -->
     <style name="ShapeAppearance.Expressive.GroupTop" parent="">
         <item name="cornerFamily">rounded</item>
-        <item name="cornerSizeTopLeft">24dp</item>
-        <item name="cornerSizeTopRight">24dp</item>
-        <item name="cornerSizeBottomLeft">6dp</item>
-        <item name="cornerSizeBottomRight">6dp</item>
+        <item name="cornerSizeTopLeft">20dp</item>
+        <item name="cornerSizeTopRight">20dp</item>
+        <item name="cornerSizeBottomLeft">4dp</item>
+        <item name="cornerSizeBottomRight">4dp</item>
     </style>
 
     <style name="ShapeAppearance.Expressive.GroupMiddle" parent="">
         <item name="cornerFamily">rounded</item>
-        <item name="cornerSize">6dp</item>
+        <item name="cornerSize">4dp</item>
     </style>
 
     <style name="ShapeAppearance.Expressive.GroupBottom" parent="">
         <item name="cornerFamily">rounded</item>
-        <item name="cornerSizeTopLeft">6dp</item>
-        <item name="cornerSizeTopRight">6dp</item>
-        <item name="cornerSizeBottomLeft">24dp</item>
-        <item name="cornerSizeBottomRight">24dp</item>
+        <item name="cornerSizeTopLeft">4dp</item>
+        <item name="cornerSizeTopRight">4dp</item>
+        <item name="cornerSizeBottomLeft">20dp</item>
+        <item name="cornerSizeBottomRight">20dp</item>
     </style>
 
-    <!-- Expressive Tonal Card Style -->
+    <!-- Flat Tonal Card -->
     <style name="Widget.Expressive.Card.Tonal" parent="Widget.Material3.CardView.Filled">
         <item name="cardBackgroundColor">?attr/colorSurfaceContainerLow</item>
         <item name="cardElevation">0dp</item>
@@ -51,32 +51,21 @@
         <item name="shapeAppearanceOverlay">@style/ShapeAppearance.Expressive.CardLarge</item>
     </style>
 
-    <!-- Expressive Hero Card Style -->
-    <style name="Widget.Expressive.Card.Hero" parent="Widget.Material3.CardView.Filled">
-        <item name="cardBackgroundColor">?attr/colorPrimaryContainer</item>
-        <item name="cardElevation">0dp</item>
-        <item name="strokeWidth">0dp</item>
-        <item name="shapeAppearanceOverlay">@style/ShapeAppearance.Expressive.CardHero</item>
-    </style>
-
-    <!-- Expressive Floating Dock Style -->
+    <!-- Clean Floating Action Pill -->
     <style name="Widget.Expressive.FloatingDock" parent="Widget.Material3.CardView.Filled">
         <item name="cardBackgroundColor">?attr/colorSurfaceContainerHigh</item>
-        <item name="cardElevation">6dp</item>
+        <item name="cardElevation">2dp</item>
         <item name="strokeWidth">1dp</item>
         <item name="strokeColor">?attr/colorOutlineVariant</item>
         <item name="shapeAppearanceOverlay">@style/ShapeAppearance.Expressive.Pill</item>
     </style>
 
-    <!-- Expressive Segmented Toggle Button Style -->
-    <style name="Widget.Expressive.SegmentedButton" parent="Widget.Material3.Button.OutlinedButton">
-        <item name="android:minHeight">44dp</item>
-        <item name="android:insetTop">0dp</item>
-        <item name="android:insetBottom">0dp</item>
-        <item name="strokeColor">?attr/colorOutlineVariant</item>
-        <item name="strokeWidth">1dp</item>
-        <item name="android:textAllCaps">false</item>
-        <item name="android:textSize">13sp</item>
-        <item name="android:fontFamily">sans-serif-medium</item>
+    <!-- Minimal Filter Chip -->
+    <style name="Widget.Minimal.Chip" parent="Widget.Material3.Chip.Filter">
+        <item name="chipCornerRadius">20dp</item>
+        <item name="chipStrokeWidth">1dp</item>
+        <item name="chipStrokeColor">?attr/colorOutlineVariant</item>
+        <item name="checkedIconVisible">false</item>
+        <item name="android:textAppearance">?attr/textAppearanceLabelLarge</item>
     </style>
 </resources>

@@ -228,7 +228,7 @@ class MusicsFragment : Fragment() {
         adapter?.setPlayingTrackId(track.id)
 
         val mediaController = controller ?: run {
-            Toast.makeText(requireContext(), "プレイヤー準備中...", Toast.LENGTH_SHORT).show()
+            Toast.makeText(requireContext(), R.string.player_preparing, Toast.LENGTH_SHORT).show()
             return
         }
 

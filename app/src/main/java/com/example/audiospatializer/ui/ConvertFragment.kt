@@ -7,6 +7,7 @@ import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.ColorStateList
 import android.net.Uri
 import android.os.Bundle
 import android.provider.OpenableColumns
@@ -29,12 +30,13 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.example.audiospatializer.AudioProcessor
 import com.example.audiospatializer.AudioSpatializerApp
 import com.example.audiospatializer.R
-import com.example.audiospatializer.audio.SpatialUpmixEngine
 import com.example.audiospatializer.data.ConvertedTrack
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.card.MaterialCardView
 import com.google.android.material.chip.ChipGroup
+import com.google.android.material.color.MaterialColors
 import com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton
+import com.google.android.material.imageview.ShapeableImageView
 import com.google.android.material.progressindicator.LinearProgressIndicator
 import com.google.android.material.slider.Slider
 import com.google.android.material.snackbar.Snackbar
@@ -46,15 +48,15 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * オーディオ変換画面 (Material 3 Expressive)
+ * オフライン空間オーディオ変換画面。
  *
- * - 空間プロファイルチップ (Immersive / Cinema / Studio / 7.1ch / Fast)
- * - 空間幅 & 低音LFE の音響チューニングスライダー + 仮想音場マッププレビュー
- * - Material 3 Expressive Wavy LinearProgressIndicator による進捗表示
+ * Android 標準 Spatializer で再生可能なマルチチャンネル M4A (5.1ch / 7.1ch) および
+ * バイノーラル録音向け強化モードの変換を実行する。
  */
 class ConvertFragment : Fragment() {
 
-    private lateinit var btnPick: MaterialButton
+    private lateinit var fileCard: MaterialCardView
+    private lateinit var fileIcon: ShapeableImageView
     private lateinit var selectedFileName: TextView
     private lateinit var selectedFileInfo: TextView
     private lateinit var btnClearFile: MaterialButton
@@ -62,16 +64,14 @@ class ConvertFragment : Fragment() {
     private lateinit var outputModeDescription: TextView
     private lateinit var outputModeCard: MaterialCardView
     private lateinit var progressCard: MaterialCardView
-    private lateinit var convertPlaceholderCard: MaterialCardView
-    private lateinit var fileSelectionCard: MaterialCardView
     private lateinit var actionButtonsContainer: MaterialCardView
     private lateinit var progressBar: LinearProgressIndicator
     private lateinit var progressText: TextView
     private lateinit var progressPercentText: TextView
     private lateinit var statusIcon: ImageView
+    private lateinit var btnPick: MaterialButton
     private lateinit var btnStart: ExtendedFloatingActionButton
     private lateinit var btnCancel: MaterialButton
-    private lateinit var soundfieldPreview: SpatialSoundfieldView
     private lateinit var widthSlider: Slider
     private lateinit var widthValueText: TextView
     private lateinit var bassSlider: Slider
@@ -79,7 +79,6 @@ class ConvertFragment : Fragment() {
 
     private var selectedOutputMode: AudioProcessor.OutputMode = AudioProcessor.OutputMode.HRTF_SURROUND_5_1_IMMERSIVE
     private var selectedUri: Uri? = null
-    private var conversionJob: Job? = null
 
     companion object {
         private const val NOTIFICATION_CHANNEL_ID = "audio_conversion_channel"
@@ -106,7 +105,6 @@ class ConvertFragment : Fragment() {
 
     private lateinit var pickLauncher: ActivityResultLauncher<Intent>
     private lateinit var notificationPermissionLauncher: ActivityResultLauncher<String>
-
     private lateinit var audioProcessor: AudioProcessor
 
     private val repository by lazy {
@@ -148,23 +146,23 @@ class ConvertFragment : Fragment() {
         inflater: LayoutInflater,
         container: ViewGroup?,
         savedInstanceState: Bundle?
-    ): View? = inflater.inflate(R.layout.fragment_convert, container, false)
+    ): View = inflater.inflate(R.layout.fragment_convert, container, false)
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
         initViews(view)
-        setupInsets(view)
+        setupInsets()
         setupListeners()
         createNotificationChannel()
         requestNotificationPermissionIfNeeded()
         observeConversionState()
-        updateSoundfieldPreview()
         updateUIState()
     }
 
     private fun initViews(view: View) {
-        btnPick = view.findViewById(R.id.btnPick)
+        fileCard = view.findViewById(R.id.fileCard)
+        fileIcon = view.findViewById(R.id.fileIcon)
         selectedFileName = view.findViewById(R.id.selectedFileName)
         selectedFileInfo = view.findViewById(R.id.selectedFileInfo)
         btnClearFile = view.findViewById(R.id.btnClearFile)
@@ -172,16 +170,14 @@ class ConvertFragment : Fragment() {
         outputModeDescription = view.findViewById(R.id.outputModeDescription)
         outputModeCard = view.findViewById(R.id.outputModeCard)
         progressCard = view.findViewById(R.id.progressCard)
-        convertPlaceholderCard = view.findViewById(R.id.convertPlaceholderCard)
-        fileSelectionCard = view.findViewById(R.id.fileSelectionCard)
         actionButtonsContainer = view.findViewById(R.id.actionButtonsContainer)
         progressBar = view.findViewById(R.id.progressBar)
         progressText = view.findViewById(R.id.progressText)
         progressPercentText = view.findViewById(R.id.progressPercentText)
         statusIcon = view.findViewById(R.id.statusIcon)
+        btnPick = view.findViewById(R.id.btnPick)
         btnStart = view.findViewById(R.id.btnStart)
         btnCancel = view.findViewById(R.id.btnCancel)
-        soundfieldPreview = view.findViewById(R.id.convertSoundfieldPreview)
         widthSlider = view.findViewById(R.id.convertWidthSlider)
         widthValueText = view.findViewById(R.id.convertWidthValue)
         bassSlider = view.findViewById(R.id.convertBassSlider)
@@ -190,10 +186,10 @@ class ConvertFragment : Fragment() {
         ExpressiveMotion.attachPressSpring(btnPick, 0.92f)
         ExpressiveMotion.attachPressSpring(btnStart, 0.96f)
         ExpressiveMotion.attachPressSpring(btnCancel, 0.92f)
-        ExpressiveMotion.attachPressSpring(convertPlaceholderCard, 0.97f)
+        ExpressiveMotion.attachPressSpring(fileCard, 0.98f)
     }
 
-    private fun setupInsets(view: View) {
+    private fun setupInsets() {
         val baseMargin = (16 * resources.displayMetrics.density).toInt()
         ViewCompat.setOnApplyWindowInsetsListener(actionButtonsContainer) { dock, insets ->
             val bottom = insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom
@@ -206,7 +202,7 @@ class ConvertFragment : Fragment() {
 
     private fun setupListeners() {
         btnPick.setOnClickListener { openPicker() }
-        convertPlaceholderCard.setOnClickListener { openPicker() }
+        fileCard.setOnClickListener { if (!isConverting) openPicker() }
         btnClearFile.setOnClickListener { clearSelectedFile() }
         btnStart.setOnClickListener { startConversion() }
         btnCancel.setOnClickListener { cancelConversion() }
@@ -214,49 +210,29 @@ class ConvertFragment : Fragment() {
         profileChipGroup.setOnCheckedStateChangeListener { _, checkedIds ->
             val checkedId = checkedIds.firstOrNull() ?: return@setOnCheckedStateChangeListener
             selectedOutputMode = when (checkedId) {
+                R.id.chipModeBinaural -> AudioProcessor.OutputMode.HRTF_BINAURAL_ENHANCED
                 R.id.chipModeCinema -> AudioProcessor.OutputMode.HRTF_SURROUND_5_1_CINEMA
                 R.id.chipModeStudio -> AudioProcessor.OutputMode.HRTF_SURROUND_5_1_STUDIO
                 R.id.chipMode71 -> AudioProcessor.OutputMode.HRTF_SURROUND_7_1
-                R.id.chipModeFast -> AudioProcessor.OutputMode.HRTF_SURROUND_5_1_FAST
                 else -> AudioProcessor.OutputMode.HRTF_SURROUND_5_1_IMMERSIVE
             }
             outputModeDescription.text = when (selectedOutputMode) {
+                AudioProcessor.OutputMode.HRTF_BINAURAL_ENHANCED -> getString(R.string.output_mode_binaural_enhanced_desc)
                 AudioProcessor.OutputMode.HRTF_SURROUND_5_1_CINEMA -> getString(R.string.output_mode_cinema_desc)
                 AudioProcessor.OutputMode.HRTF_SURROUND_5_1_STUDIO -> getString(R.string.output_mode_studio_desc)
                 AudioProcessor.OutputMode.HRTF_SURROUND_7_1 -> getString(R.string.output_mode_71_desc)
-                AudioProcessor.OutputMode.HRTF_SURROUND_5_1_FAST -> getString(R.string.output_mode_fast_desc)
                 else -> getString(R.string.output_mode_immersive_desc)
             }
-            ExpressiveMotion.springPop(soundfieldPreview, 0.94f)
-            updateSoundfieldPreview()
             updateUIState()
         }
 
         widthSlider.addOnChangeListener { _, value, _ ->
             widthValueText.text = "${(value * 100).toInt()}%"
-            updateSoundfieldPreview()
         }
 
         bassSlider.addOnChangeListener { _, value, _ ->
             bassValueText.text = "${(value * 100).toInt()}%"
-            updateSoundfieldPreview()
         }
-    }
-
-    private fun updateSoundfieldPreview() {
-        val ambience = when (selectedOutputMode) {
-            AudioProcessor.OutputMode.HRTF_SURROUND_5_1_CINEMA -> SpatialUpmixEngine.Profile.CINEMA.defaultAmbience
-            AudioProcessor.OutputMode.HRTF_SURROUND_5_1_STUDIO -> SpatialUpmixEngine.Profile.STUDIO.defaultAmbience
-            AudioProcessor.OutputMode.HRTF_SURROUND_5_1_FAST -> SpatialUpmixEngine.Profile.FAST.defaultAmbience
-            else -> SpatialUpmixEngine.Profile.IMMERSIVE.defaultAmbience
-        }
-        soundfieldPreview.setPreviewConfig(
-            intensity = widthSlider.value,
-            ambience = ambience,
-            bassBoost = bassSlider.value,
-            is71 = selectedOutputMode == AudioProcessor.OutputMode.HRTF_SURROUND_7_1,
-            binaural = selectedOutputMode == AudioProcessor.OutputMode.HRTF_BINAURAL
-        )
     }
 
     private fun observeConversionState() {
@@ -280,6 +256,9 @@ class ConvertFragment : Fragment() {
             state.result == ConversionResult.SUCCESS -> {
                 progressText.text = getString(R.string.status_done)
                 statusIcon.setImageResource(R.drawable.ic_check_circle_24)
+                statusIcon.imageTintList = ColorStateList.valueOf(
+                    MaterialColors.getColor(statusIcon, androidx.appcompat.R.attr.colorPrimary)
+                )
                 statusIcon.visibility = View.VISIBLE
                 progressBar.setProgressCompat(100, true)
                 progressPercentText.text = "100%"
@@ -287,6 +266,9 @@ class ConvertFragment : Fragment() {
             state.result == ConversionResult.FAILED -> {
                 progressText.text = getString(R.string.status_failed)
                 statusIcon.setImageResource(R.drawable.ic_error_24)
+                statusIcon.imageTintList = ColorStateList.valueOf(
+                    MaterialColors.getColor(statusIcon, androidx.appcompat.R.attr.colorError)
+                )
                 statusIcon.visibility = View.VISIBLE
             }
             state.result == ConversionResult.CANCELLED -> {
@@ -306,10 +288,31 @@ class ConvertFragment : Fragment() {
 
     private fun updateUIState() {
         val hasFile = selectedUri != null
+        val state = _conversionProgress.value
 
-        fileSelectionCard.visibility = if (hasFile) View.VISIBLE else View.GONE
-        convertPlaceholderCard.visibility = if (hasFile || isConverting) View.GONE else View.VISIBLE
-        progressCard.visibility = if (hasFile || isConverting) View.VISIBLE else View.GONE
+        btnClearFile.visibility = if (hasFile) View.VISIBLE else View.GONE
+        fileIcon.setImageResource(
+            if (hasFile) R.drawable.ic_notefile_icon_24 else R.drawable.ic_folder_open_24
+        )
+        val iconBg = MaterialColors.getColor(
+            fileIcon,
+            if (hasFile) androidx.appcompat.R.attr.colorPrimary
+            else com.google.android.material.R.attr.colorSecondaryContainer
+        )
+        val iconTint = MaterialColors.getColor(
+            fileIcon,
+            if (hasFile) com.google.android.material.R.attr.colorOnPrimary
+            else com.google.android.material.R.attr.colorOnSecondaryContainer
+        )
+        fileIcon.setBackgroundColor(iconBg)
+        fileIcon.imageTintList = ColorStateList.valueOf(iconTint)
+
+        if (!hasFile) {
+            selectedFileName.text = getString(R.string.select_audio_file)
+            selectedFileInfo.text = getString(R.string.tap_to_pick_file)
+        }
+
+        progressCard.visibility = if (state.isConverting || state.result != null) View.VISIBLE else View.GONE
 
         btnStart.isEnabled = hasFile && !isConverting
         btnCancel.isEnabled = isConverting
@@ -322,18 +325,6 @@ class ConvertFragment : Fragment() {
         }
         widthSlider.isEnabled = !isConverting
         bassSlider.isEnabled = !isConverting
-
-        val state = _conversionProgress.value
-        if (!isConverting && state.result == null) {
-            if (hasFile) {
-                progressText.text = getString(R.string.status_file_selected)
-            } else {
-                progressText.text = getString(R.string.status_ready)
-            }
-            statusIcon.visibility = View.GONE
-            progressBar.progress = 0
-            progressPercentText.text = "0%"
-        }
     }
 
     private fun openPicker() {
@@ -365,7 +356,7 @@ class ConvertFragment : Fragment() {
                 val nameIndex = it.getColumnIndex(OpenableColumns.DISPLAY_NAME)
                 val sizeIndex = it.getColumnIndex(OpenableColumns.SIZE)
 
-                val name = if (nameIndex >= 0) it.getString(nameIndex) else "Unknown"
+                val name = if (nameIndex >= 0) it.getString(nameIndex) else "Audio"
                 val size = if (sizeIndex >= 0) it.getLong(sizeIndex) else 0L
 
                 selectedFileName.text = name
@@ -374,7 +365,7 @@ class ConvertFragment : Fragment() {
         }
 
         updateUIState()
-        ExpressiveMotion.springPop(fileSelectionCard, 0.94f)
+        ExpressiveMotion.springPop(fileCard, 0.96f)
     }
 
     private fun clearSelectedFile() {
@@ -383,12 +374,10 @@ class ConvertFragment : Fragment() {
         updateUIState()
     }
 
-    private fun formatFileSize(bytes: Long): String {
-        return when {
-            bytes >= 1024 * 1024 -> getString(R.string.file_size_format, bytes / (1024f * 1024f))
-            bytes >= 1024 -> getString(R.string.file_size_kb_format, bytes / 1024f)
-            else -> "$bytes B"
-        }
+    private fun formatFileSize(bytes: Long): String = when {
+        bytes >= 1024 * 1024 -> getString(R.string.file_size_format, bytes / (1024f * 1024f))
+        bytes >= 1024 -> getString(R.string.file_size_kb_format, bytes / 1024f)
+        else -> "$bytes B"
     }
 
     private fun startConversion() {
@@ -453,14 +442,11 @@ class ConvertFragment : Fragment() {
 
             activeJob = null
         }
-
-        conversionJob = activeJob
     }
 
     private fun cancelConversion() {
         activeJob?.cancel()
         activeJob = null
-        conversionJob = null
 
         notificationManager.cancel(NOTIFICATION_ID)
 

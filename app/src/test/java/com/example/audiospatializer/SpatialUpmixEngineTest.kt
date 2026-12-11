@@ -64,7 +64,6 @@ class SpatialUpmixEngineTest {
         val lfeVocalRms = channelRms(vocalOut, 6, SpatialUpmixEngine.CH_LFE, skipFrames = 2048)
 
         assertTrue("Expected strong 55Hz LFE output, got $lfeBassRms", lfeBassRms > 0.15)
-        // 4次 Linkwitz-Riley (24dB/oct) により 2kHz は 55Hz 比で 40dB 以上 (1/100以下) 減衰するはず
         assertTrue(
             "Expected 2kHz vocal rejection > 40dB in LFE, bass=$lfeBassRms vocal=$lfeVocalRms",
             lfeVocalRms < lfeBassRms * 0.01
@@ -76,7 +75,6 @@ class SpatialUpmixEngineTest {
         val sr = 48000
         val frames = 8192
 
-        // 1. 純粋モノラル (ボーカル/台詞): センターへ強く定位、リアは小さく保たれる
         val monoEngine = SpatialUpmixEngine(sr, SpatialUpmixEngine.Profile.CINEMA)
         val monoIn = generateStereoSine(sr, frames, 600.0, 0.6f, 0.6f)
         val monoOut = FloatArray(frames * 6)
@@ -85,9 +83,8 @@ class SpatialUpmixEngineTest {
         val monoCenterRms = channelRms(monoOut, 6, SpatialUpmixEngine.CH_FC, 2048)
         val monoRearRms = channelRms(monoOut, 6, SpatialUpmixEngine.CH_BL, 2048)
         assertTrue("Mono signal should drive Center strongly ($monoCenterRms)", monoCenterRms > 0.20)
-        assertTrue("Mono signal should not leak heavily to Rear (center=$monoCenterRms, rear=$monoRearRms)", monoRearRms < monoCenterRms * 0.25)
+        assertTrue("Mono signal should not leak heavily to Rear", monoRearRms < monoCenterRms * 0.25)
 
-        // 2. 逆相ワイドステレオ (環境音/残響): センターはほぼ0、リアへ強く展開
         val wideEngine = SpatialUpmixEngine(sr, SpatialUpmixEngine.Profile.IMMERSIVE)
         val wideIn = generateStereoSine(sr, frames, 600.0, 0.6f, -0.6f)
         val wideOut = FloatArray(frames * 6)
@@ -100,12 +97,66 @@ class SpatialUpmixEngineTest {
     }
 
     @Test
+    fun binauralEnhanced_preservesLateralIsolation_andExpandsToMatchingRear() {
+        val sr = 48000
+        val frames = 8192
+        val engine = SpatialUpmixEngine(sr, SpatialUpmixEngine.Profile.BINAURAL_ENHANCED)
+        engine.setIntensity(0.85f)
+
+        // 左耳近接バイノーラル録音（強いILD: 左0.7, 右0.05）
+        val leftWhisper = generateStereoSine(sr, frames, 1200.0, 0.7f, 0.05f, phaseOffsetR = 0.6)
+        val out = FloatArray(frames * 6)
+        engine.processInterleaved(leftWhisper, out, frames, SpatialUpmixEngine.ChannelLayout.SURROUND_5_1)
+
+        val flRms = channelRms(out, 6, SpatialUpmixEngine.CH_FL, 2048)
+        val frRms = channelRms(out, 6, SpatialUpmixEngine.CH_FR, 2048)
+        val fcRms = channelRms(out, 6, SpatialUpmixEngine.CH_FC, 2048)
+        val blRms = channelRms(out, 6, SpatialUpmixEngine.CH_BL, 2048)
+        val brRms = channelRms(out, 6, SpatialUpmixEngine.CH_BR, 2048)
+
+        // 左耳定位がフロント左に忠実に維持され、右やセンターへ崩れないこと
+        assertTrue("Left binaural cue must stay strong on FL ($flRms)", flRms > 0.40)
+        assertTrue("Left binaural cue must not bleed heavily to FR (fl=$flRms, fr=$frRms)", frRms < flRms * 0.20)
+        assertTrue("Left binaural cue must not collapse into Center (fl=$flRms, fc=$fcRms)", fcRms < flRms * 0.15)
+        // リア展開も左リア優位で右リアへのクロストークが最小であること
+        assertTrue("Left binaural cue should expand into BL ($blRms)", blRms > 0.12)
+        assertTrue("Left binaural cue should keep BR strongly attenuated (bl=$blRms, br=$brRms)", brRms < blRms * 0.25)
+    }
+
+    @Test
+    fun binauralEnhanced_chunkedAnd71_areBitExactAndClipFree() {
+        val sr = 48000
+        val totalFrames = 4096
+        val input = generateStereoSine(sr, totalFrames, 6500.0, 0.95f, 0.35f, phaseOffsetR = 1.1)
+
+        val single = SpatialUpmixEngine(sr, SpatialUpmixEngine.Profile.BINAURAL_ENHANCED)
+        val singleOut = FloatArray(totalFrames * 8)
+        single.processInterleaved(input, singleOut, totalFrames, SpatialUpmixEngine.ChannelLayout.SURROUND_7_1)
+
+        val chunked = SpatialUpmixEngine(sr, SpatialUpmixEngine.Profile.BINAURAL_ENHANCED)
+        val chunkedOut = FloatArray(totalFrames * 8)
+        val chunkSize = 1024
+        val inChunk = FloatArray(chunkSize * 2)
+        val outChunk = FloatArray(chunkSize * 8)
+        for (c in 0 until 4) {
+            System.arraycopy(input, c * chunkSize * 2, inChunk, 0, chunkSize * 2)
+            chunked.processInterleaved(inChunk, outChunk, chunkSize, SpatialUpmixEngine.ChannelLayout.SURROUND_7_1)
+            System.arraycopy(outChunk, 0, chunkedOut, c * chunkSize * 8, chunkSize * 8)
+        }
+
+        for (i in singleOut.indices) {
+            assertTrue("Sample must be finite", singleOut[i].isFinite())
+            assertTrue("Soft limiter must prevent clipping", abs(singleOut[i]) < 0.999f)
+            assertEquals("Chunk boundary mismatch at $i", singleOut[i], chunkedOut[i], 1e-6f)
+        }
+    }
+
+    @Test
     fun surroundDecorrelation_producesLowRearCrossCorrelation() {
         val sr = 48000
         val frames = 12000
         val engine = SpatialUpmixEngine(sr, SpatialUpmixEngine.Profile.IMMERSIVE)
 
-        // 広帯域な複合ステレオ信号を生成
         val stereo = FloatArray(frames * 2)
         val freqs = doubleArrayOf(310.0, 577.0, 1123.0, 2341.0, 4111.0)
         for (i in 0 until frames) {
@@ -123,7 +174,6 @@ class SpatialUpmixEngineTest {
         val out = FloatArray(frames * 6)
         engine.processInterleaved(stereo, out, frames, SpatialUpmixEngine.ChannelLayout.SURROUND_5_1)
 
-        // Rear L と Rear R のゼロラグ正規化相互相関 (|IACC|) を計算
         var dot = 0.0
         var normL = 0.0
         var normR = 0.0

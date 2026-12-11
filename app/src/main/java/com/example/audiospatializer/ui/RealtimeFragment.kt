@@ -7,12 +7,10 @@ import android.content.ServiceConnection
 import android.net.Uri
 import android.os.Bundle
 import android.os.IBinder
-import android.provider.Settings
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.TextView
-import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -24,27 +22,24 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.example.audiospatializer.R
 import com.example.audiospatializer.audio.SpatialUpmixEngine
 import com.example.audiospatializer.service.RealtimePlayerService
-import com.example.audiospatializer.service.SpotifyListenerService
 import com.example.audiospatializer.util.FormatUtils
 import com.google.android.material.button.MaterialButton
-import com.google.android.material.button.MaterialButtonToggleGroup
 import com.google.android.material.card.MaterialCardView
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.google.android.material.chip.ChipGroup
 import com.google.android.material.floatingactionbutton.FloatingActionButton
 import com.google.android.material.slider.Slider
 import kotlinx.coroutines.launch
 
 /**
- * リアルタイム5.1ch空間化プレーヤー画面 (Material 3 Expressive)
+ * リアルタイム 5.1ch 空間オーディオ再生画面。
  *
- * - 6チャンネル実効レベルに連動するライブ仮想音場ビジュアライザー
- * - Immersive / Cinema / Studio プロファイルの即時切替
- * - 空間の広がり・残響・LFE低音のリアルタイム調整とシーク操作
- * - 再生状態で形状モーフィングする Expressive Play/Pause FAB
+ * Android 標準 Spatializer を通じて、通常ステレオおよびバイノーラル録音音源を
+ * リアルタイム空間化して再生する。
  */
 class RealtimeFragment : Fragment() {
 
     private lateinit var soundfieldView: SpatialSoundfieldView
+    private lateinit var trackHeaderArea: View
     private lateinit var fileNameText: TextView
     private lateinit var statusMetaText: TextView
     private lateinit var seekSection: View
@@ -53,7 +48,8 @@ class RealtimeFragment : Fragment() {
     private lateinit var durationText: TextView
     private lateinit var warningCard: MaterialCardView
     private lateinit var warningText: TextView
-    private lateinit var profileGroup: MaterialButtonToggleGroup
+    private lateinit var profileGroup: ChipGroup
+    private lateinit var profileDescText: TextView
     private lateinit var intensitySlider: Slider
     private lateinit var intensityValueText: TextView
     private lateinit var ambienceSlider: Slider
@@ -65,14 +61,11 @@ class RealtimeFragment : Fragment() {
     private lateinit var btnPlayPause: FloatingActionButton
     private lateinit var btnStop: MaterialButton
 
-    private var spotifyCard: MaterialCardView? = null
-    private var spotifyTrackText: TextView? = null
-    private var spotifyArtistText: TextView? = null
-    private var btnSpotifySync: MaterialButton? = null
-
     private var service: RealtimePlayerService? = null
     private var bound = false
     private var isUserSeeking = false
+    private var isSyncingControls = false
+    private var currentProfile = SpatialUpmixEngine.Profile.IMMERSIVE
     private var currentSpatializerActive = false
     private var currentHeadTrackingActive = false
     private var currentPlayerState = RealtimePlayerService.PlayerState.IDLE
@@ -82,6 +75,7 @@ class RealtimeFragment : Fragment() {
             val localBinder = binder as? RealtimePlayerService.LocalBinder
             service = localBinder?.getService()
             bound = true
+            syncControlsFromService()
             observeService()
         }
 
@@ -109,12 +103,13 @@ class RealtimeFragment : Fragment() {
         inflater: LayoutInflater,
         container: ViewGroup?,
         savedInstanceState: Bundle?
-    ): View? = inflater.inflate(R.layout.fragment_realtime, container, false)
+    ): View = inflater.inflate(R.layout.fragment_realtime, container, false)
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
         soundfieldView = view.findViewById(R.id.realtimeSoundfieldView)
+        trackHeaderArea = view.findViewById(R.id.trackHeaderArea)
         fileNameText = view.findViewById(R.id.fileNameText)
         statusMetaText = view.findViewById(R.id.statusMetaText)
         seekSection = view.findViewById(R.id.seekSection)
@@ -124,6 +119,7 @@ class RealtimeFragment : Fragment() {
         warningCard = view.findViewById(R.id.warningCard)
         warningText = view.findViewById(R.id.warningText)
         profileGroup = view.findViewById(R.id.realtimeProfileGroup)
+        profileDescText = view.findViewById(R.id.profileDescText)
         intensitySlider = view.findViewById(R.id.intensitySlider)
         intensityValueText = view.findViewById(R.id.intensityValueText)
         ambienceSlider = view.findViewById(R.id.ambienceSlider)
@@ -134,11 +130,6 @@ class RealtimeFragment : Fragment() {
         btnSelectFile = view.findViewById(R.id.btnSelectFile)
         btnPlayPause = view.findViewById(R.id.btnPlayPause)
         btnStop = view.findViewById(R.id.btnStop)
-
-        spotifyCard = view.findViewById(R.id.spotifyCard)
-        spotifyTrackText = view.findViewById(R.id.spotifyTrackText)
-        spotifyArtistText = view.findViewById(R.id.spotifyArtistText)
-        btnSpotifySync = view.findViewById(R.id.btnSpotifySync)
 
         ExpressiveMotion.attachPressSpring(btnSelectFile, 0.92f)
         ExpressiveMotion.attachPressSpring(btnPlayPause, 0.92f)
@@ -174,19 +165,16 @@ class RealtimeFragment : Fragment() {
                         }
                     }
                 }
-                launch {
-                    SpotifyListenerService.currentTrack.collect { track ->
-                        updateSpotifyUI(track)
-                    }
-                }
             }
         }
     }
 
     private fun setupControls() {
-        btnSelectFile.setOnClickListener {
+        val openPicker = View.OnClickListener {
             filePickerLauncher.launch(arrayOf("audio/*"))
         }
+        btnSelectFile.setOnClickListener(openPicker)
+        trackHeaderArea.setOnClickListener(openPicker)
 
         btnPlayPause.setOnClickListener {
             service?.togglePlayPause()
@@ -196,39 +184,42 @@ class RealtimeFragment : Fragment() {
             service?.stop()
         }
 
-        btnSpotifySync?.setOnClickListener {
-            checkNotificationListenerPermission()
-        }
-
-        profileGroup.addOnButtonCheckedListener { _, checkedId, isChecked ->
-            if (!isChecked) return@addOnButtonCheckedListener
+        profileGroup.setOnCheckedStateChangeListener { _, checkedIds ->
+            if (isSyncingControls) return@setOnCheckedStateChangeListener
+            val checkedId = checkedIds.firstOrNull() ?: return@setOnCheckedStateChangeListener
             val profile = when (checkedId) {
-                R.id.btnProfileCinema -> SpatialUpmixEngine.Profile.CINEMA
-                R.id.btnProfileStudio -> SpatialUpmixEngine.Profile.STUDIO
+                R.id.chipProfileBinaural -> SpatialUpmixEngine.Profile.BINAURAL_ENHANCED
+                R.id.chipProfileCinema -> SpatialUpmixEngine.Profile.CINEMA
+                R.id.chipProfileStudio -> SpatialUpmixEngine.Profile.STUDIO
                 else -> SpatialUpmixEngine.Profile.IMMERSIVE
             }
+            currentProfile = profile
+            profileDescText.text = getProfileDescription(profile)
             service?.setSpatialProfile(profile)
             ambienceSlider.value = profile.defaultAmbience
             ambienceValueText.text = "${(profile.defaultAmbience * 100).toInt()}%"
-            ExpressiveMotion.springPop(soundfieldView, 0.95f)
+            ExpressiveMotion.springPop(soundfieldView, 0.96f)
             updateSoundfieldPreview()
+            if (currentPlayerState != RealtimePlayerService.PlayerState.IDLE) {
+                updateUI(currentPlayerState)
+            }
         }
 
         intensitySlider.addOnChangeListener { _, value, fromUser ->
             intensityValueText.text = "${(value * 100).toInt()}%"
-            if (fromUser) service?.setIntensity(value)
+            if (fromUser && !isSyncingControls) service?.setIntensity(value)
             updateSoundfieldPreview()
         }
 
         ambienceSlider.addOnChangeListener { _, value, fromUser ->
             ambienceValueText.text = "${(value * 100).toInt()}%"
-            if (fromUser) service?.setAmbience(value)
+            if (fromUser && !isSyncingControls) service?.setAmbience(value)
             updateSoundfieldPreview()
         }
 
         bassSlider.addOnChangeListener { _, value, fromUser ->
             bassValueText.text = "${(value * 100).toInt()}%"
-            if (fromUser) service?.setBassBoost(value)
+            if (fromUser && !isSyncingControls) service?.setBassBoost(value)
             updateSoundfieldPreview()
         }
 
@@ -250,37 +241,51 @@ class RealtimeFragment : Fragment() {
         }
     }
 
+    private fun syncControlsFromService() {
+        val svc = service ?: return
+        isSyncingControls = true
+        try {
+            val profile = svc.spatialProfile.value
+            currentProfile = profile
+            val chipId = when (profile) {
+                SpatialUpmixEngine.Profile.BINAURAL_ENHANCED -> R.id.chipProfileBinaural
+                SpatialUpmixEngine.Profile.CINEMA -> R.id.chipProfileCinema
+                SpatialUpmixEngine.Profile.STUDIO -> R.id.chipProfileStudio
+                else -> R.id.chipProfileImmersive
+            }
+            profileGroup.check(chipId)
+            profileDescText.text = getProfileDescription(profile)
+
+            val intensity = svc.intensity.value.coerceIn(0f, 1f)
+            val ambience = svc.ambience.value.coerceIn(0f, 1f)
+            val bass = svc.bassBoost.value.coerceIn(0f, 1f)
+            intensitySlider.value = intensity
+            intensityValueText.text = "${(intensity * 100).toInt()}%"
+            ambienceSlider.value = ambience
+            ambienceValueText.text = "${(ambience * 100).toInt()}%"
+            bassSlider.value = bass
+            bassValueText.text = "${(bass * 100).toInt()}%"
+            updateSoundfieldPreview()
+        } finally {
+            isSyncingControls = false
+        }
+    }
+
+    private fun getProfileDescription(profile: SpatialUpmixEngine.Profile): String = when (profile) {
+        SpatialUpmixEngine.Profile.BINAURAL_ENHANCED -> getString(R.string.output_mode_binaural_enhanced_desc)
+        SpatialUpmixEngine.Profile.CINEMA -> getString(R.string.output_mode_cinema_desc)
+        SpatialUpmixEngine.Profile.STUDIO -> getString(R.string.output_mode_studio_desc)
+        else -> getString(R.string.output_mode_immersive_desc)
+    }
+
     private fun updateSoundfieldPreview() {
         soundfieldView.setPreviewConfig(
             intensity = intensitySlider.value,
             ambience = ambienceSlider.value,
             bassBoost = bassSlider.value,
             is71 = false,
-            binaural = false
+            binauralEnhanced = currentProfile == SpatialUpmixEngine.Profile.BINAURAL_ENHANCED
         )
-    }
-
-    private fun checkNotificationListenerPermission() {
-        if (!SpotifyListenerService.isListenerEnabled(requireContext())) {
-            MaterialAlertDialogBuilder(requireContext())
-                .setTitle("通知へのアクセス")
-                .setMessage("外部音楽アプリの再生情報を取得するには、通知へのアクセスを許可してください。")
-                .setPositiveButton("設定を開く") { _, _ ->
-                    startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
-                }
-                .setNegativeButton("キャンセル", null)
-                .show()
-        } else {
-            Toast.makeText(requireContext(), "通知アクセスは有効です", Toast.LENGTH_SHORT).show()
-        }
-    }
-
-    private fun updateSpotifyUI(track: SpotifyListenerService.TrackInfo?) {
-        spotifyCard?.visibility = if (track != null) View.VISIBLE else View.GONE
-        if (track != null) {
-            spotifyTrackText?.text = track.title
-            spotifyArtistText?.text = track.artist
-        }
     }
 
     override fun onStart() {
@@ -304,11 +309,12 @@ class RealtimeFragment : Fragment() {
 
         when (state) {
             RealtimePlayerService.PlayerState.IDLE -> {
-                fileNameText.text = getString(R.string.placeholder_no_file_selected)
-                statusMetaText.text = getString(R.string.placeholder_select_file_hint)
+                fileNameText.text = getString(R.string.select_audio_file)
+                statusMetaText.text = getString(R.string.tap_to_pick_file)
                 seekSection.visibility = View.GONE
                 btnPlayPause.isEnabled = false
                 btnPlayPause.setImageResource(R.drawable.ic_play_24)
+                btnPlayPause.contentDescription = getString(R.string.player_play)
                 btnStop.isEnabled = false
                 soundfieldView.setChannelLevels(FloatArray(6), active = false)
             }
@@ -316,35 +322,43 @@ class RealtimeFragment : Fragment() {
                 seekSection.visibility = View.VISIBLE
                 btnPlayPause.isEnabled = true
                 btnPlayPause.setImageResource(R.drawable.ic_play_24)
+                btnPlayPause.contentDescription = getString(R.string.player_play)
                 btnStop.isEnabled = false
-                refreshStatusMetaLine("準備完了")
+                refreshStatusMetaLine()
                 soundfieldView.setChannelLevels(FloatArray(6), active = false)
             }
             RealtimePlayerService.PlayerState.PLAYING -> {
                 seekSection.visibility = View.VISIBLE
                 btnPlayPause.isEnabled = true
                 btnPlayPause.setImageResource(R.drawable.ic_pause_24)
+                btnPlayPause.contentDescription = getString(R.string.player_pause)
                 btnStop.isEnabled = true
-                refreshStatusMetaLine("再生中 · 5.1ch 空間化")
+                refreshStatusMetaLine()
             }
             RealtimePlayerService.PlayerState.PAUSED -> {
                 seekSection.visibility = View.VISIBLE
                 btnPlayPause.isEnabled = true
                 btnPlayPause.setImageResource(R.drawable.ic_play_24)
+                btnPlayPause.contentDescription = getString(R.string.player_play)
                 btnStop.isEnabled = true
-                refreshStatusMetaLine("一時停止")
+                refreshStatusMetaLine()
                 soundfieldView.setChannelLevels(FloatArray(6), active = false)
             }
         }
     }
 
-    private fun refreshStatusMetaLine(prefix: String) {
-        val parts = mutableListOf(prefix)
-        parts.add(if (currentSpatializerActive) "Spatializer 有効" else "Spatializer 待機")
-        if (currentHeadTrackingActive) {
-            parts.add("Head Tracking 対応")
+    private fun refreshStatusMetaLine() {
+        val modeLabel = if (currentProfile == SpatialUpmixEngine.Profile.BINAURAL_ENHANCED) {
+            getString(R.string.notification_binaural_spatial)
+        } else {
+            getString(R.string.notification_51_spatial)
         }
-        statusMetaText.text = parts.joinToString(" · ")
+        val spatialLabel = when {
+            currentSpatializerActive && currentHeadTrackingActive -> getString(R.string.status_spatial_with_ht)
+            currentSpatializerActive -> getString(R.string.status_spatial_active)
+            else -> getString(R.string.status_spatial_standby)
+        }
+        statusMetaText.text = "$modeLabel · $spatialLabel"
     }
 
     private fun observeService() {
@@ -362,7 +376,7 @@ class RealtimeFragment : Fragment() {
                     svc.spatializerActive.collect { active ->
                         currentSpatializerActive = active
                         if (currentPlayerState != RealtimePlayerService.PlayerState.IDLE) {
-                            updateUI(currentPlayerState)
+                            refreshStatusMetaLine()
                         }
                     }
                 }
@@ -370,7 +384,7 @@ class RealtimeFragment : Fragment() {
                     svc.headTrackingActive.collect { active ->
                         currentHeadTrackingActive = active
                         if (currentPlayerState != RealtimePlayerService.PlayerState.IDLE) {
-                            updateUI(currentPlayerState)
+                            refreshStatusMetaLine()
                         }
                     }
                 }

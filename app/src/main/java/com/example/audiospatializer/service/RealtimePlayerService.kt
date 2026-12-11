@@ -4,9 +4,12 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.graphics.BitmapFactory
-import android.media.AudioAttributes
+import android.media.AudioFocusRequest
 import android.media.AudioFormat
 import android.media.AudioManager
 import android.media.AudioTrack
@@ -27,6 +30,7 @@ import androidx.core.app.NotificationCompat
 import androidx.media.app.NotificationCompat.MediaStyle
 import com.example.audiospatializer.MainActivity
 import com.example.audiospatializer.R
+import com.example.audiospatializer.audio.SpatialAudioController
 import com.example.audiospatializer.audio.SpatialUpmixEngine
 import com.example.audiospatializer.audio.UpmixProcessor
 import kotlinx.coroutines.CoroutineScope
@@ -44,11 +48,11 @@ import java.nio.ByteOrder
 import java.util.concurrent.atomic.AtomicLong
 
 /**
- * リアルタイム5.1ch空間化プレーヤーサービス
+ * Android 標準の Spatializer / AudioFocus / AudioTrack(5.1ch) を使った
+ * リアルタイム空間オーディオ再生サービス。
  *
- * 音楽ファイルをデコード → SpatialUpmixEngine で適応型5.1ch空間化 → AudioTrack(5.1ch)で再生。
- * - プロファイル（Immersive / Cinema / Studio）と空間幅・残響・低音LFEをリアルタイム変更可能
- * - 6チャンネル実効レベルメーターと再生位置/シークを StateFlow で公開
+ * ステレオ / バイノーラル音源をリアルタイムに 5.1ch PCM へ展開し、
+ * SPATIALIZATION_BEHAVIOR_AUTO 付きの AudioTrack で OS 標準 Spatializer へ渡す。
  */
 class RealtimePlayerService : Service() {
 
@@ -68,18 +72,7 @@ class RealtimePlayerService : Service() {
         val errorMessage: StateFlow<String?> = _errorMessage.asStateFlow()
     }
 
-    enum class PlayerState {
-        IDLE,
-        LOADED,
-        PLAYING,
-        PAUSED
-    }
-
-    enum class SurroundMode(val displayName: String, val intensity: Float) {
-        LIGHT("ライト", 0.45f),
-        STANDARD("スタンダード", 0.75f),
-        STRONG("ストロング", 1.0f)
-    }
+    enum class PlayerState { IDLE, LOADED, PLAYING, PAUSED }
 
     private val binder = LocalBinder()
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -91,8 +84,14 @@ class RealtimePlayerService : Service() {
     private var isCodecStarted = false
 
     private val upmixProcessor = UpmixProcessor()
-    private var audioManager: AudioManager? = null
-    private var spatializer: Spatializer? = null
+    private lateinit var audioManager: AudioManager
+    private lateinit var spatializer: Spatializer
+    private var notificationManager: NotificationManager? = null
+    private var mediaSession: MediaSessionCompat? = null
+
+    private val mediaAttributes = SpatialAudioController.createMediaAudioAttributes()
+    private var audioFocusRequest: AudioFocusRequest? = null
+    private var isNoisyReceiverRegistered = false
 
     private var currentUri: Uri? = null
     private var sampleRate = 48000
@@ -101,11 +100,6 @@ class RealtimePlayerService : Service() {
     private var currentPositionMs: Long = 0
     private val pendingSeekUs = AtomicLong(-1L)
 
-    // MediaSession for notification
-    private var mediaSession: MediaSessionCompat? = null
-    private var notificationManager: NotificationManager? = null
-
-    // 状態 StateFlows
     private val _currentFileName = MutableStateFlow<String?>(null)
     val currentFileName: StateFlow<String?> = _currentFileName.asStateFlow()
 
@@ -114,9 +108,6 @@ class RealtimePlayerService : Service() {
 
     private val _headTrackingActive = MutableStateFlow(false)
     val headTrackingActive: StateFlow<Boolean> = _headTrackingActive.asStateFlow()
-
-    private val _surroundMode = MutableStateFlow(SurroundMode.STANDARD)
-    val surroundMode: StateFlow<SurroundMode> = _surroundMode.asStateFlow()
 
     private val _spatialProfile = MutableStateFlow(SpatialUpmixEngine.Profile.IMMERSIVE)
     val spatialProfile: StateFlow<SpatialUpmixEngine.Profile> = _spatialProfile.asStateFlow()
@@ -139,6 +130,32 @@ class RealtimePlayerService : Service() {
     private val _durationMsFlow = MutableStateFlow(0L)
     val durationMsFlow: StateFlow<Long> = _durationMsFlow.asStateFlow()
 
+    private val becomingNoisyReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent?.action == AudioManager.ACTION_AUDIO_BECOMING_NOISY) {
+                pause()
+            }
+        }
+    }
+
+    private val audioFocusChangeListener = AudioManager.OnAudioFocusChangeListener { focusChange ->
+        when (focusChange) {
+            AudioManager.AUDIOFOCUS_LOSS,
+            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> pause()
+            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> audioTrack?.setVolume(0.25f)
+            AudioManager.AUDIOFOCUS_GAIN -> audioTrack?.setVolume(1.0f)
+        }
+    }
+
+    private val spatializerStateListener = object : Spatializer.OnSpatializerStateChangedListener {
+        override fun onSpatializerEnabledChanged(spat: Spatializer, enabled: Boolean) = checkSpatializerState()
+        override fun onSpatializerAvailableChanged(spat: Spatializer, available: Boolean) = checkSpatializerState()
+    }
+
+    private val headTrackerListener = Spatializer.OnHeadTrackerAvailableListener { _, _ ->
+        checkSpatializerState()
+    }
+
     inner class LocalBinder : Binder() {
         fun getService(): RealtimePlayerService = this@RealtimePlayerService
     }
@@ -148,8 +165,18 @@ class RealtimePlayerService : Service() {
     override fun onCreate() {
         super.onCreate()
         audioManager = getSystemService(AudioManager::class.java)
-        spatializer = audioManager?.spatializer
+        spatializer = audioManager.spatializer
         notificationManager = getSystemService(NotificationManager::class.java)
+
+        audioFocusRequest = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
+            .setAudioAttributes(mediaAttributes)
+            .setOnAudioFocusChangeListener(audioFocusChangeListener)
+            .build()
+
+        runCatching {
+            spatializer.addOnSpatializerStateChangedListener(mainExecutor, spatializerStateListener)
+            spatializer.addOnHeadTrackerAvailableListener(mainExecutor, headTrackerListener)
+        }
 
         createNotificationChannel()
         setupMediaSession()
@@ -171,6 +198,8 @@ class RealtimePlayerService : Service() {
 
     override fun onDestroy() {
         stop()
+        runCatching { spatializer.removeOnSpatializerStateChangedListener(spatializerStateListener) }
+        runCatching { spatializer.removeOnHeadTrackerAvailableListener(headTrackerListener) }
         mediaSession?.release()
         mediaSession = null
         serviceScope.cancel()
@@ -193,19 +222,17 @@ class RealtimePlayerService : Service() {
         val pendingIntent = PendingIntent.getActivity(
             this,
             0,
-            Intent(this, MainActivity::class.java).apply {
-                flags = Intent.FLAG_ACTIVITY_SINGLE_TOP
-            },
+            Intent(this, MainActivity::class.java).apply { flags = Intent.FLAG_ACTIVITY_SINGLE_TOP },
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
 
         mediaSession = MediaSessionCompat(this, "RealtimePlayer").apply {
             setSessionActivity(pendingIntent)
             setCallback(object : MediaSessionCompat.Callback() {
-                override fun onPlay() { play() }
-                override fun onPause() { pause() }
-                override fun onStop() { stop() }
-                override fun onSeekTo(pos: Long) { seekTo(pos) }
+                override fun onPlay() = play()
+                override fun onPause() = pause()
+                override fun onStop() = stop()
+                override fun onSeekTo(pos: Long) = seekTo(pos)
             })
             isActive = true
         }
@@ -213,11 +240,10 @@ class RealtimePlayerService : Service() {
 
     private fun updateNotification() {
         val isPlaying = _playerState.value == PlayerState.PLAYING
-
         val playPauseAction = if (isPlaying) {
             NotificationCompat.Action(
                 R.drawable.ic_pause_24,
-                "Pause",
+                getString(R.string.player_pause),
                 PendingIntent.getService(
                     this, 0,
                     Intent(this, RealtimePlayerService::class.java).apply { action = ACTION_PAUSE },
@@ -227,7 +253,7 @@ class RealtimePlayerService : Service() {
         } else {
             NotificationCompat.Action(
                 R.drawable.ic_play_24,
-                "Play",
+                getString(R.string.player_play),
                 PendingIntent.getService(
                     this, 0,
                     Intent(this, RealtimePlayerService::class.java).apply { action = ACTION_PLAY },
@@ -238,7 +264,7 @@ class RealtimePlayerService : Service() {
 
         val stopAction = NotificationCompat.Action(
             R.drawable.ic_stop_24,
-            "Stop",
+            getString(R.string.realtime_stop),
             PendingIntent.getService(
                 this, 0,
                 Intent(this, RealtimePlayerService::class.java).apply { action = ACTION_STOP },
@@ -248,30 +274,29 @@ class RealtimePlayerService : Service() {
 
         val contentIntent = PendingIntent.getActivity(
             this, 0,
-            Intent(this, MainActivity::class.java).apply {
-                flags = Intent.FLAG_ACTIVITY_SINGLE_TOP
-            },
+            Intent(this, MainActivity::class.java).apply { flags = Intent.FLAG_ACTIVITY_SINGLE_TOP },
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
 
         val albumArt = currentUri?.let { uri ->
-            try {
+            runCatching {
                 MediaMetadataRetriever().use { retriever ->
                     retriever.setDataSource(this, uri)
-                    retriever.embeddedPicture?.let { bytes ->
-                        BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
-                    }
+                    retriever.embeddedPicture?.let { BitmapFactory.decodeByteArray(it, 0, it.size) }
                 }
-            } catch (_: Exception) {
-                null
-            }
+            }.getOrNull()
+        }
+
+        val modeLabel = if (_spatialProfile.value == SpatialUpmixEngine.Profile.BINAURAL_ENHANCED) {
+            getString(R.string.notification_binaural_spatial)
+        } else {
+            getString(R.string.notification_51_spatial)
         }
 
         val notification = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_spatial_audio_24)
             .setContentTitle(_currentFileName.value ?: "Unknown")
-            .setContentText("5.1ch 空間オーディオ再生中")
-            .setSubText("Spatial Audio")
+            .setContentText(modeLabel)
             .setLargeIcon(albumArt)
             .setContentIntent(contentIntent)
             .addAction(playPauseAction)
@@ -318,10 +343,9 @@ class RealtimePlayerService : Service() {
     private fun updateMediaSessionMetadata() {
         val metadata = MediaMetadataCompat.Builder()
             .putString(MediaMetadataCompat.METADATA_KEY_TITLE, _currentFileName.value ?: "Unknown")
-            .putString(MediaMetadataCompat.METADATA_KEY_ARTIST, "5.1ch Spatial Audio")
+            .putString(MediaMetadataCompat.METADATA_KEY_ARTIST, "Spatial Audio")
             .putLong(MediaMetadataCompat.METADATA_KEY_DURATION, durationMs)
             .build()
-
         mediaSession?.setMetadata(metadata)
     }
 
@@ -332,23 +356,19 @@ class RealtimePlayerService : Service() {
             currentUri = uri
             _currentFileName.value = getFileName(uri)
 
-            try {
+            durationMs = runCatching {
                 MediaMetadataRetriever().use { retriever ->
                     retriever.setDataSource(this, uri)
-                    durationMs = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
+                    retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
                 }
-            } catch (_: Exception) {
-                durationMs = 0L
-            }
+            }.getOrDefault(0L)
 
             mediaExtractor = MediaExtractor().apply {
                 setDataSource(this@RealtimePlayerService, uri, null)
             }
 
             val trackIndex = findAudioTrack(mediaExtractor!!)
-            if (trackIndex < 0) {
-                throw IllegalStateException("オーディオトラックが見つかりません")
-            }
+            if (trackIndex < 0) throw IllegalStateException("オーディオトラックが見つかりません")
 
             mediaExtractor?.selectTrack(trackIndex)
             val format = mediaExtractor?.getTrackFormat(trackIndex)
@@ -364,7 +384,7 @@ class RealtimePlayerService : Service() {
             currentPositionMs = 0L
 
             val mime = format.getString(MediaFormat.KEY_MIME) ?: "audio/mpeg"
-            Log.d(TAG, "Loaded: $sampleRate Hz, $inputChannelCount ch, mime=$mime, duration=${durationMs}ms")
+            format.setInteger(MediaFormat.KEY_MAX_OUTPUT_CHANNEL_COUNT, 99)
 
             upmixProcessor.setSampleRate(sampleRate)
             upmixProcessor.setProfile(_spatialProfile.value, syncAmbience = false)
@@ -380,7 +400,6 @@ class RealtimePlayerService : Service() {
 
             _playerState.value = PlayerState.LOADED
             _errorMessage.value = null
-
             updateMediaSessionMetadata()
             updateMediaSessionState()
         } catch (e: Exception) {
@@ -391,18 +410,7 @@ class RealtimePlayerService : Service() {
     }
 
     private fun setupAudioTrack() {
-        val attributes = AudioAttributes.Builder()
-            .setUsage(AudioAttributes.USAGE_MEDIA)
-            .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
-            .setSpatializationBehavior(AudioAttributes.SPATIALIZATION_BEHAVIOR_AUTO)
-            .build()
-
-        val format = AudioFormat.Builder()
-            .setSampleRate(sampleRate)
-            .setChannelMask(AudioFormat.CHANNEL_OUT_5POINT1)
-            .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
-            .build()
-
+        val format = SpatialAudioController.create51AudioFormat(sampleRate)
         val bufferSize = AudioTrack.getMinBufferSize(
             sampleRate,
             AudioFormat.CHANNEL_OUT_5POINT1,
@@ -410,7 +418,7 @@ class RealtimePlayerService : Service() {
         ) * 4
 
         audioTrack = AudioTrack.Builder()
-            .setAudioAttributes(attributes)
+            .setAudioAttributes(mediaAttributes)
             .setAudioFormat(format)
             .setBufferSizeInBytes(bufferSize)
             .setTransferMode(AudioTrack.MODE_STREAM)
@@ -423,19 +431,33 @@ class RealtimePlayerService : Service() {
         when (_playerState.value) {
             PlayerState.LOADED, PlayerState.PAUSED -> play()
             PlayerState.PLAYING -> pause()
-            else -> {}
+            else -> Unit
         }
     }
 
     fun play() {
         if (_playerState.value != PlayerState.LOADED && _playerState.value != PlayerState.PAUSED) return
 
+        val focusResult = audioFocusRequest?.let { audioManager.requestAudioFocus(it) }
+            ?: AudioManager.AUDIOFOCUS_REQUEST_GRANTED
+        if (focusResult != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) return
+
         try {
+            if (!isNoisyReceiverRegistered) {
+                registerReceiver(
+                    becomingNoisyReceiver,
+                    IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY),
+                    Context.RECEIVER_NOT_EXPORTED
+                )
+                isNoisyReceiverRegistered = true
+            }
+
             if (!isCodecStarted) {
                 mediaCodec?.start()
                 isCodecStarted = true
             }
 
+            audioTrack?.setVolume(1.0f)
             audioTrack?.play()
             _playerState.value = PlayerState.PLAYING
             startPlaybackLoop()
@@ -454,6 +476,9 @@ class RealtimePlayerService : Service() {
         playbackJob?.cancel()
         playbackJob = null
         audioTrack?.pause()
+        audioFocusRequest?.let { audioManager.abandonAudioFocusRequest(it) }
+        unregisterNoisyReceiver()
+
         _playerState.value = PlayerState.PAUSED
         _channelLevels.value = FloatArray(6)
 
@@ -467,16 +492,12 @@ class RealtimePlayerService : Service() {
         _positionMs.value = clamped
         pendingSeekUs.set(clamped * 1000L)
         if (_playerState.value == PlayerState.LOADED || _playerState.value == PlayerState.PAUSED) {
-            try {
+            runCatching {
                 mediaExtractor?.seekTo(clamped * 1000L, MediaExtractor.SEEK_TO_CLOSEST_SYNC)
-                if (isCodecStarted) {
-                    mediaCodec?.flush()
-                }
+                if (isCodecStarted) mediaCodec?.flush()
                 audioTrack?.flush()
                 upmixProcessor.reset()
                 pendingSeekUs.set(-1L)
-            } catch (e: Exception) {
-                Log.w(TAG, "Seek while paused failed", e)
             }
         }
         updateMediaSessionState()
@@ -486,23 +507,23 @@ class RealtimePlayerService : Service() {
         playbackJob?.cancel()
         playbackJob = null
         pendingSeekUs.set(-1L)
+        audioFocusRequest?.let { audioManager.abandonAudioFocusRequest(it) }
+        unregisterNoisyReceiver()
 
-        try {
+        runCatching {
             audioTrack?.stop()
             audioTrack?.release()
-        } catch (_: Exception) {}
+        }
         audioTrack = null
 
-        try {
+        runCatching {
             mediaCodec?.stop()
             mediaCodec?.release()
-        } catch (_: Exception) {}
+        }
         mediaCodec = null
         isCodecStarted = false
 
-        try {
-            mediaExtractor?.release()
-        } catch (_: Exception) {}
+        runCatching { mediaExtractor?.release() }
         mediaExtractor = null
 
         upmixProcessor.reset()
@@ -516,16 +537,20 @@ class RealtimePlayerService : Service() {
         updateMediaSessionState()
     }
 
+    private fun unregisterNoisyReceiver() {
+        if (isNoisyReceiverRegistered) {
+            runCatching { unregisterReceiver(becomingNoisyReceiver) }
+            isNoisyReceiverRegistered = false
+        }
+    }
+
     fun setSpatialProfile(profile: SpatialUpmixEngine.Profile) {
         _spatialProfile.value = profile
         _ambience.value = profile.defaultAmbience
         upmixProcessor.setProfile(profile, syncAmbience = true)
-    }
-
-    fun setSurroundMode(mode: SurroundMode) {
-        _surroundMode.value = mode
-        _intensity.value = mode.intensity
-        upmixProcessor.setIntensity(mode.intensity)
+        if (_playerState.value == PlayerState.PLAYING || _playerState.value == PlayerState.PAUSED) {
+            updateNotification()
+        }
     }
 
     fun setIntensity(value: Float) {
@@ -560,7 +585,6 @@ class RealtimePlayerService : Service() {
 
             try {
                 while (isActive && !outputDone && _playerState.value == PlayerState.PLAYING) {
-                    // シーク要求があれば即座に反映
                     val targetSeekUs = pendingSeekUs.getAndSet(-1L)
                     if (targetSeekUs >= 0L) {
                         extractor.seekTo(targetSeekUs, MediaExtractor.SEEK_TO_CLOSEST_SYNC)
@@ -580,8 +604,7 @@ class RealtimePlayerService : Service() {
                                     codec.queueInputBuffer(inputIndex, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
                                     inputDone = true
                                 } else {
-                                    val presentationTimeUs = extractor.sampleTime
-                                    codec.queueInputBuffer(inputIndex, 0, sampleSize, presentationTimeUs, 0)
+                                    codec.queueInputBuffer(inputIndex, 0, sampleSize, extractor.sampleTime, 0)
                                     extractor.advance()
                                 }
                             }
@@ -616,7 +639,6 @@ class RealtimePlayerService : Service() {
                                 _channelLevels.value = upmixProcessor.getChannelLevels()
                             }
                         }
-
                         codec.releaseOutputBuffer(outputIndex, false)
                     } else if (outputIndex == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
                         val newFormat = codec.outputFormat
@@ -633,9 +655,7 @@ class RealtimePlayerService : Service() {
                     }
                 }
 
-                if (outputDone) {
-                    stop()
-                }
+                if (outputDone) stop()
             } catch (e: Exception) {
                 Log.e(TAG, "Playback error", e)
                 _errorMessage.value = "再生エラー: ${e.message}"
@@ -651,53 +671,48 @@ class RealtimePlayerService : Service() {
         shortBuffer.get(samples)
 
         return when (channelCount) {
-            1 -> {
-                val stereo = ShortArray(totalShorts * 2)
+            1 -> ShortArray(totalShorts * 2).also { stereo ->
                 for (i in 0 until totalShorts) {
                     stereo[i * 2] = samples[i]
                     stereo[i * 2 + 1] = samples[i]
                 }
-                stereo
             }
             2 -> samples
             else -> {
                 val frameCount = totalShorts / channelCount
-                val stereo = ShortArray(frameCount * 2)
-                for (i in 0 until frameCount) {
-                    val srcOffset = i * channelCount
-                    val left = samples[srcOffset].toInt()
-                    val right = if (channelCount > 1) samples[srcOffset + 1].toInt() else left
-                    stereo[i * 2] = left.coerceIn(-32768, 32767).toShort()
-                    stereo[i * 2 + 1] = right.coerceIn(-32768, 32767).toShort()
+                ShortArray(frameCount * 2).also { stereo ->
+                    for (i in 0 until frameCount) {
+                        val base = i * channelCount
+                        stereo[i * 2] = samples[base]
+                        stereo[i * 2 + 1] = if (channelCount > 1) samples[base + 1] else samples[base]
+                    }
                 }
-                stereo
             }
         }
     }
 
     private fun findAudioTrack(extractor: MediaExtractor): Int {
         for (i in 0 until extractor.trackCount) {
-            val format = extractor.getTrackFormat(i)
-            val mime = format.getString(MediaFormat.KEY_MIME) ?: ""
-            if (mime.startsWith("audio/")) {
-                return i
-            }
+            val mime = extractor.getTrackFormat(i).getString(MediaFormat.KEY_MIME) ?: ""
+            if (mime.startsWith("audio/")) return i
         }
         return -1
     }
 
-    private fun getFileName(uri: Uri): String? {
-        return contentResolver.query(uri, null, null, null, null)?.use { cursor ->
-            val nameIndex = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
-            if (cursor.moveToFirst() && nameIndex >= 0) cursor.getString(nameIndex) else null
-        }
+    private fun getFileName(uri: Uri): String? = contentResolver.query(uri, null, null, null, null)?.use { c ->
+        val idx = c.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+        if (c.moveToFirst() && idx >= 0) c.getString(idx) else null
     }
 
     private fun checkSpatializerState() {
-        spatializer?.let { spat ->
-            _spatializerActive.value = spat.isEnabled && spat.isAvailable
-            _headTrackingActive.value = spat.isHeadTrackerAvailable
-            Log.d(TAG, "Spatializer: available=${spat.isAvailable}, enabled=${spat.isEnabled}, headTracker=${spat.isHeadTrackerAvailable}")
-        }
+        val format51 = SpatialAudioController.create51AudioFormat(sampleRate)
+        val canSpatialize = runCatching {
+            spatializer.immersiveAudioLevel != Spatializer.SPATIALIZER_IMMERSIVE_LEVEL_NONE &&
+                spatializer.isAvailable &&
+                spatializer.isEnabled &&
+                spatializer.canBeSpatialized(mediaAttributes, format51)
+        }.getOrDefault(false)
+        _spatializerActive.value = canSpatialize
+        _headTrackingActive.value = runCatching { spatializer.isHeadTrackerAvailable }.getOrDefault(false)
     }
 }

@@ -5,49 +5,51 @@
     android:id="@+id/trackCard"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:layout_marginVertical="5dp"
-    app:cardElevation="0dp"
-    app:strokeWidth="0dp"
-    app:shapeAppearanceOverlay="@style/ShapeAppearance.Expressive.CardLarge"
-    app:cardBackgroundColor="?attr/colorSurfaceContainerLow"
+    android:layout_marginVertical="4dp"
     android:clickable="true"
-    android:focusable="true">
+    android:focusable="true"
+    app:cardBackgroundColor="?attr/colorSurfaceContainerLow"
+    app:cardElevation="0dp"
+    app:shapeAppearanceOverlay="@style/ShapeAppearance.Expressive.CardMedium"
+    app:strokeWidth="0dp">
 
     <androidx.constraintlayout.widget.ConstraintLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:paddingHorizontal="16dp"
-        android:paddingVertical="14dp">
+        android:paddingStart="14dp"
+        android:paddingEnd="6dp"
+        android:paddingVertical="12dp">
 
         <com.google.android.material.imageview.ShapeableImageView
             android:id="@+id/musicIcon"
-            android:layout_width="52dp"
-            android:layout_height="52dp"
-            android:src="@drawable/ic_music_note_24"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
             android:background="?attr/colorSecondaryContainer"
-            app:tint="?attr/colorOnSecondaryContainer"
-            app:shapeAppearanceOverlay="@style/ShapeAppearance.Expressive.SquircleIcon"
-            android:padding="13dp"
+            android:contentDescription="@null"
+            android:padding="11dp"
+            android:src="@drawable/ic_music_note_24"
+            app:layout_constraintBottom_toBottomOf="parent"
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintTop_toTopOf="parent"
-            app:layout_constraintBottom_toBottomOf="parent" />
+            app:shapeAppearanceOverlay="@style/ShapeAppearance.Expressive.SquircleIcon"
+            app:tint="?attr/colorOnSecondaryContainer" />
 
         <TextView
             android:id="@+id/title"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_marginStart="14dp"
-            android:layout_marginEnd="6dp"
-            android:textAppearance="?attr/textAppearanceTitleMedium"
-            android:fontFamily="sans-serif-medium"
-            android:textColor="?attr/colorOnSurface"
-            android:maxLines="1"
+            android:layout_marginEnd="4dp"
             android:ellipsize="end"
+            android:fontFamily="sans-serif-medium"
+            android:maxLines="1"
+            android:textAppearance="?attr/textAppearanceTitleSmall"
+            android:textColor="?attr/colorOnSurface"
+            app:layout_constraintBottom_toTopOf="@id/subtitle"
+            app:layout_constraintEnd_toStartOf="@id/moreBtn"
             app:layout_constraintStart_toEndOf="@id/musicIcon"
             app:layout_constraintTop_toTopOf="@id/musicIcon"
-            app:layout_constraintBottom_toTopOf="@id/subtitle"
             app:layout_constraintVertical_chainStyle="packed"
-            app:layout_constraintEnd_toStartOf="@id/moreBtn"
             tools:text="5.1_Surround_Audio.m4a" />
 
         <TextView
@@ -55,35 +57,35 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_marginStart="14dp"
-            android:layout_marginEnd="6dp"
-            android:layout_marginTop="3dp"
-            android:textAppearance="?attr/textAppearanceBodySmall"
-            android:fontFeatureSettings="tnum"
-            android:textColor="?attr/colorOnSurfaceVariant"
-            android:maxLines="1"
+            android:layout_marginTop="2dp"
+            android:layout_marginEnd="4dp"
             android:ellipsize="end"
-            app:layout_constraintStart_toEndOf="@id/musicIcon"
-            app:layout_constraintTop_toBottomOf="@id/title"
+            android:fontFeatureSettings="tnum"
+            android:maxLines="1"
+            android:textAppearance="?attr/textAppearanceBodySmall"
+            android:textColor="?attr/colorOnSurfaceVariant"
             app:layout_constraintBottom_toBottomOf="@id/musicIcon"
             app:layout_constraintEnd_toStartOf="@id/moreBtn"
-            tools:text="03:45 · 48kHz · 5.1ch · イマーシブ · 8.4MB" />
+            app:layout_constraintStart_toEndOf="@id/musicIcon"
+            app:layout_constraintTop_toBottomOf="@id/title"
+            tools:text="03:45 · 48kHz · 5.1ch · バイノーラル強化 · 8.4MB" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/moreBtn"
             style="@style/Widget.Material3.Button.IconButton"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
-            app:icon="@drawable/ic_more_vert_24"
-            app:iconSize="20dp"
-            app:iconPadding="0dp"
-            android:insetTop="0dp"
-            android:insetBottom="0dp"
-            android:insetLeft="0dp"
-            android:insetRight="0dp"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
             android:contentDescription="@string/menu_more_options"
+            android:insetLeft="0dp"
+            android:insetTop="0dp"
+            android:insetRight="0dp"
+            android:insetBottom="0dp"
+            app:icon="@drawable/ic_more_vert_24"
+            app:iconPadding="0dp"
+            app:iconSize="20dp"
+            app:layout_constraintBottom_toBottomOf="parent"
             app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintTop_toTopOf="parent"
-            app:layout_constraintBottom_toBottomOf="parent" />
+            app:layout_constraintTop_toTopOf="parent" />
 
     </androidx.constraintlayout.widget.ConstraintLayout>
 

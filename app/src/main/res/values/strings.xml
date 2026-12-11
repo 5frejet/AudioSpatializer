@@ -1,190 +1,131 @@
 <resources>
     <string name="app_name">Audio Spatializer</string>
-    <string name="tab_convert">Convert</string>
-    <string name="tab_musics">Musics</string>
+
+    <!-- Tabs -->
+    <string name="tab_realtime">再生</string>
+    <string name="tab_musics">ライブラリ</string>
+    <string name="tab_convert">変換</string>
+
+    <!-- Common Actions -->
     <string name="pick_audio">ファイルを選択</string>
-    <string name="file_selection_title">変換するファイル</string>
-    <string name="status_preparing">準備中…</string>
-    <string name="status_converting">変換中</string>
-    <string name="status_done">完了しました</string>
-    <string name="status_failed">失敗しました</string>
-    <string name="status_ready">ファイルを選択してください</string>
-    <string name="status_file_selected">変換を開始できます</string>
-    <string name="status_cancelled">キャンセルしました</string>
     <string name="btn_start_conversion">変換開始</string>
     <string name="btn_cancel">中止</string>
+    <string name="btn_settings">設定</string>
+    <string name="btn_system_settings">システム設定</string>
+    <string name="btn_delete">削除</string>
+
+    <!-- File Picker & Conversion -->
+    <string name="select_audio_file">オーディオファイルを選択</string>
+    <string name="tap_to_pick_file">タップして音源を選択</string>
+    <string name="status_preparing">準備中…</string>
+    <string name="status_spatializing">空間化中</string>
+    <string name="status_done">変換完了</string>
+    <string name="status_failed">変換に失敗しました</string>
+    <string name="status_cancelled">中止しました</string>
+    <string name="status_converting_with_percent">変換中 %1$d%%</string>
+    <string name="conversion_success">完了: %1$s</string>
+    <string name="conversion_failed">変換に失敗しました。別のファイルをお試しください。</string>
     <string name="file_size_format">%1$.1f MB</string>
     <string name="file_size_kb_format">%1$.1f KB</string>
-    <string name="no_music_files">音楽ファイルがありません</string>
-    <string name="convert_audio_hint">「Convert」タブでオーディオファイルを5.1サラウンドに変換してください</string>
-    <string name="convert_title">オーディオ空間化</string>
-    <string name="convert_subtitle">ステレオ音源を空間オーディオに変換</string>
-    <string name="convert_placeholder_hint">下のボタンからファイルを\n選択して変換を開始</string>
-    <string name="conversion_progress">変換進行状況</string>
-    <string name="status_converting_with_percent">変換中: %1$d%%</string>
-    <string name="conversion_success">変換が完了しました: %1$s</string>
-    <string name="conversion_failed">変換に失敗しました。別のファイルをお試しください。</string>
-    
-    <!-- Output Mode Selection -->
-    <string name="output_mode_title">空間プロファイル</string>
-    <string name="output_mode_hint">プロファイルを選択</string>
-    <string name="output_mode_immersive">イマーシブ 5.1ch</string>
-    <string name="output_mode_immersive_desc">適応型Mid-Side定位とSchroederオールパス拡散、24dB/oct LR4バス管理で立体的な音場を生成します。</string>
-    <string name="output_mode_cinema">シネマ 5.1ch</string>
-    <string name="output_mode_cinema_desc">センターボーカル定位と深いLFEサブベース、広い後方アンビエンスを強化した映画・ライブ向けプロファイル。</string>
-    <string name="output_mode_studio">スタジオ 5.1ch</string>
-    <string name="output_mode_studio_desc">原音の輪郭と位相の正確さを優先しつつ、控えめな広がりを加えるモニター向けプロファイル。</string>
-    <string name="output_mode_71">7.1ch サラウンド</string>
-    <string name="output_mode_71_desc">側方(SL/SR)と後方(BL/BR)を独立分離し、8チャンネルで包み込む空間オーディオを生成します。</string>
-    <string name="output_mode_fast">高速 5.1ch</string>
-    <string name="output_mode_fast_desc">2次LPFと非対称Haas遅延・ソフトリミッターによる軽量高速エンジンで素早く変換します。</string>
-    <string name="status_spatializing">空間化中</string>
 
-    <!-- Acoustic Tuning Labels -->
-    <string name="tuning_section_title">音響チューニング</string>
-    <string name="tuning_width_label">空間の広がり</string>
-    <string name="tuning_ambience_label">残響・アンビエンス</string>
-    <string name="tuning_bass_label">低音 LFE</string>
+    <!-- Spatial Profiles -->
     <string name="profile_immersive_short">イマーシブ</string>
+    <string name="profile_binaural_enhanced_short">バイノーラル強化</string>
     <string name="profile_cinema_short">シネマ</string>
     <string name="profile_studio_short">スタジオ</string>
     <string name="profile_71_short">7.1ch</string>
-    <string name="profile_fast_short">高速</string>
-    <string name="soundfield_preview_label">仮想音場マップ</string>
-    <string name="device_tap_detail">詳細</string>
-    <string name="supported_devices_section">対応ヘッドトラッキング機器</string>
-    
+
+    <string name="output_mode_immersive_desc">自然な広がりと定位で音楽全般に適した標準 5.1ch 空間化</string>
+    <string name="output_mode_binaural_enhanced_desc">バイノーラル録音の両耳間時間差・音量差を保ちつつ、ピンナ補正と頭外展開で Android 空間オーディオを強化</string>
+    <string name="output_mode_cinema_desc">センター定位と深みのある LFE 低音を強調した映像・ライブ向け 5.1ch</string>
+    <string name="output_mode_studio_desc">原音の輪郭と位相を優先した控えめな残響のモニター向け 5.1ch</string>
+    <string name="output_mode_71_desc">側方と後方を独立配置する 7.1ch マルチチャンネル空間化</string>
+
+    <!-- Tuning Labels -->
+    <string name="tuning_width_label">広がり</string>
+    <string name="tuning_ambience_label">残響</string>
+    <string name="tuning_bass_label">低音 LFE</string>
+
+    <!-- Library & Player -->
+    <string name="no_music_files">変換済みトラックはありません</string>
+    <string name="convert_audio_hint">変換タブから空間オーディオを作成できます</string>
     <string name="share_audio_title">共有: %1$s</string>
     <string name="share_audio_error">共有できませんでした</string>
-    
-    <!-- File Actions -->
     <string name="action_rename">名前を変更</string>
     <string name="action_share">共有</string>
     <string name="action_delete">削除</string>
     <string name="menu_more_options">その他のオプション</string>
-    <string name="rename_dialog_title">ファイル名を変更</string>
+    <string name="rename_dialog_title">名前を変更</string>
     <string name="rename_dialog_hint">新しいファイル名</string>
     <string name="rename_success">名前を変更しました</string>
     <string name="rename_error">名前の変更に失敗しました</string>
     <string name="delete_dialog_title">ファイルを削除</string>
-    <string name="delete_dialog_message">「%1$s」を削除しますか？この操作は取り消せません。</string>
+    <string name="delete_dialog_message">「%1$s」を削除しますか？</string>
     <string name="delete_success">削除しました</string>
     <string name="delete_error">削除に失敗しました</string>
-    <string name="btn_delete">削除</string>
-    
+
     <string name="player_idle_title">再生待機中</string>
-    <string name="player_idle_subtitle">リストからトラックを選択して再生</string>
+    <string name="player_idle_subtitle">トラックを選択</string>
     <string name="player_play">再生</string>
     <string name="player_pause">一時停止</string>
-    <string name="player_meta_template">%1$s / %2$dHz / %3$dch</string>
-    <string name="head_tracking_toggle">ヘッドトラッキング</string>
-    <string name="head_tracking_unavailable">未対応</string>
-    <string name="head_tracking_no_headphones">ヘッドフォン未接続</string>
-    <string name="head_tracking_enabled">有効</string>
-    <string name="head_tracking_disabled">無効</string>
-    <string name="player_missing_file">ファイルが見つかりません。再変換してください。</string>
-    <string name="head_tracking_visualizer_content_desc">ヘッドトラッキングの状態を示すビジュアライザ</string>
-    <string name="tile_spatial_audio">空間オーディオ</string>
-    <string name="spatial_service_title">空間オーディオ</string>
-    <string name="spatial_service_enabled">空間オーディオ処理を適用中</string>
-    <string name="spatial_service_disabled">無効: タップして空間オーディオを有効にする</string>
-    <string name="spatial_service_action_enable">有効化</string>
-    <string name="spatial_service_action_disable">無効化</string>
-    <string name="notification_channel_spatial_audio">空間オーディオ制御</string>
-    
-    <!-- Headphone Info -->
-    <string name="headphone_icon_desc">ヘッドフォンアイコン</string>
-    <string name="headphone_disconnected_desc">ヘッドフォン未接続</string>
-    <string name="headphone_unknown_device">不明なデバイス</string>
-    <string name="no_headphone_connected">ヘッドフォン未接続</string>
-    <string name="no_headphone_hint">空間オーディオを体験するにはヘッドフォンを接続してください</string>
-    <string name="btn_connect">接続</string>
-    <string name="btn_settings">設定</string>
-    <string name="badge_spatial_audio">空間オーディオ</string>
-    <string name="badge_head_tracking">ヘッドトラッキング</string>
-    <string name="badge_not_supported">非対応</string>
-    <string name="badge_transaural_not_supported">トランスオーラル非対応</string>
-    <string name="spatial_audio_supported">空間オーディオ対応</string>
-    <string name="spatial_audio_not_supported">空間オーディオ非対応</string>
-    <string name="head_tracking_supported">ヘッドトラッキング対応</string>
-    <string name="head_tracking_not_supported">ヘッドトラッキング非対応</string>
-    
-    <!-- Speaker Info -->
-    <string name="speaker_device_name">内蔵スピーカー</string>
-    <string name="speaker_icon_desc">スピーカーアイコン</string>
-    <string name="speaker_spatial_audio_supported">トランスオーラルモード対応</string>
-    <string name="speaker_spatial_audio_not_supported">トランスオーラルモード非対応</string>
-    <string name="speaker_spatial_hint">このデバイスはスピーカーでの空間オーディオ再生に対応しています</string>
-    
-    <!-- Conversion Notification -->
-    <string name="conversion_notification_title">オーディオ変換</string>
-    <string name="conversion_notification_channel_name">オーディオ変換</string>
-    <string name="conversion_notification_channel_desc">オーディオ変換の進捗を表示します</string>
-    <string name="conversion_in_background">バックグラウンドで変換中…</string>
-    
-    <!-- Playback Notification -->
-    <string name="playback_channel_name">音楽再生</string>
-    <string name="playback_channel_desc">音楽再生の制御を表示します</string>
-    <string name="player_preparing">プレイヤー準備中...</string>
-    
-    <!-- Realtime Spatial Audio -->
-    <string name="tab_realtime">Realtime</string>
+    <string name="player_preparing">準備中…</string>
+    <string name="player_missing_file">ファイルが見つかりません</string>
+    <string name="player_meta_template">%1$s · %2$dHz · %3$dch</string>
+
+    <!-- Realtime Player -->
     <string name="realtime_title">リアルタイム再生</string>
-    <string name="realtime_description">リアルタイム変換による空間オーディオ再生</string>
-    <string name="realtime_start">開始</string>
     <string name="realtime_stop">停止</string>
-    <string name="realtime_status_active">空間オーディオ処理中</string>
-    <string name="realtime_hint">開始ボタンを押すと、画面録画の許可ダイアログが表示されます。\n音声のみをキャプチャし、画面は録画しません。</string>
-    <string name="realtime_spatial_channel_name">リアルタイム空間オーディオ</string>
-    <string name="realtime_spatial_channel_desc">リアルタイム空間オーディオ処理の状態を表示します</string>
-    <string name="realtime_spatial_notification_title">空間オーディオ処理中</string>
-    <string name="realtime_spatial_notification_text">他のアプリの音声に空間オーディオを適用しています</string>
-    <string name="realtime_spatial_stop">停止</string>
-    <string name="realtime_hint_new">音楽ファイルを、そのまま\n5.1ch空間オーディオとして再生できます。\n\nヘッドトラッキングも利用可能です。</string>
-    
-    <!-- Realtime Placeholder -->
-    <string name="placeholder_no_file_selected">ファイルが選択されていません</string>
-    <string name="placeholder_select_file_hint">下のボタンから音楽ファイルを\n選択してください</string>
-    
-    <!-- Head Tracking Settings -->
-    <string name="head_tracking_settings_title">デバイス情報</string>
-    <string name="head_tracking_status_no_device">対応デバイスが接続されていません</string>
-    <string name="head_tracking_api_unavailable">お使いの端末はSpatializer APIに対応していません（Android 13以上が必要）</string>
-    <string name="head_tracking_permission_required">Bluetooth権限が必要です</string>
-    <string name="head_tracking_permission_denied">Bluetooth権限が拒否されました。設定から許可してください。</string>
-    
-    <!-- Device Info Screen -->
-    <string name="status_icon_desc">ステータスアイコン</string>
-    <string name="refresh_device_status">デバイス状態を更新</string>
-    <string name="section_system_status">システム状態</string>
-    <string name="section_device_info">デバイス情報</string>
-    <string name="label_android_version">Android バージョン</string>
-    <string name="label_spatializer_api">空間オーディオ</string>
+    <string name="realtime_spatial_channel_name">空間オーディオ再生</string>
+    <string name="realtime_spatial_channel_desc">リアルタイム空間オーディオ再生の制御</string>
+    <string name="notification_51_spatial">5.1ch 空間オーディオ</string>
+    <string name="notification_binaural_spatial">バイノーラル強化 5.1ch</string>
+
+    <!-- Conversion Notification -->
+    <string name="conversion_notification_title">空間オーディオ変換</string>
+    <string name="conversion_notification_channel_name">オーディオ変換</string>
+    <string name="conversion_notification_channel_desc">変換の進捗を表示します</string>
+
+    <!-- Device & Standard Android Spatializer Status -->
+    <string name="headphone_icon_desc">出力デバイス</string>
+    <string name="headphone_unknown_device">オーディオデバイス</string>
+    <string name="speaker_device_name">内蔵スピーカー</string>
+    <string name="device_type_wired">有線ヘッドフォン</string>
+    <string name="device_type_usb">USB オーディオ</string>
+    <string name="device_type_ble">Bluetooth LE Audio</string>
+    <string name="device_type_a2dp">Bluetooth</string>
+    <string name="device_type_speaker">スピーカー</string>
+    <string name="device_type_other">外部出力</string>
+
+    <string name="status_spatial_active">Spatializer 有効</string>
+    <string name="status_spatial_with_ht">Spatializer · Head Tracking</string>
+    <string name="status_spatial_disabled">Spatializer オフ</string>
+    <string name="status_spatial_standby">Spatializer 待機</string>
+
+    <!-- Diagnostics Screen -->
+    <string name="head_tracking_settings_title">空間オーディオ状態</string>
+    <string name="label_output_device">出力デバイス</string>
+    <string name="label_spatializer_available">Spatializer 利用可否</string>
+    <string name="label_spatializer_enabled">システム設定</string>
+    <string name="label_can_spatialize_51">5.1ch 空間化</string>
+    <string name="label_can_spatialize_71">7.1ch 空間化</string>
     <string name="label_head_tracker_api">ヘッドトラッキング</string>
+    <string name="label_immersive_level">イマーシブレベル</string>
     <string name="status_available">利用可能</string>
     <string name="status_unavailable">利用不可</string>
     <string name="status_enabled">有効</string>
     <string name="status_disabled">無効</string>
     <string name="status_supported">対応</string>
-    
-    <!-- System Status with feature names -->
-    <string name="spatializer_available">空間オーディオ: 利用可能</string>
-    <string name="spatializer_unavailable">空間オーディオ: 利用不可</string>
-    <string name="spatializer_enabled">空間オーディオ: 有効</string>
-    <string name="spatializer_disabled">空間オーディオ: 無効</string>
-    <string name="head_tracker_available">ヘッドトラッキング: 利用可能</string>
-    <string name="head_tracker_unavailable">ヘッドトラッキング: 利用不可</string>
-    <string name="immersive_multichannel">マルチチャンネル空間化対応</string>
-    <string name="immersive_none">空間化非対応</string>
-    <string name="immersive_other">その他の空間化モード</string>
-    <string name="immersive_unknown">不明</string>
-    
-    <string name="overall_status_ready">空間オーディオ準備完了</string>
-    <string name="overall_status_ready_hint">ヘッドトラッキングを利用できます</string>
-    <string name="overall_status_spatial_only">空間オーディオ利用可能</string>
-    <string name="overall_status_spatial_only_hint">ヘッドトラッキングは利用できません</string>
-    <string name="overall_status_disabled">Spatializerが無効です</string>
-    <string name="overall_status_disabled_hint">システム設定で空間オーディオを有効にしてください</string>
-    <string name="overall_status_no_device">デバイス未接続</string>
-    <string name="overall_status_no_device_hint">対応Bluetoothデバイスを接続してください</string>
+    <string name="status_unsupported">非対応</string>
+    <string name="immersive_multichannel">マルチチャンネル空間化</string>
+    <string name="immersive_none">非対応</string>
+    <string name="immersive_other">その他</string>
+
+    <string name="overall_status_ready">空間オーディオ・ヘッドトラッキング有効</string>
+    <string name="overall_status_ready_hint">Android 標準 Spatializer がアクティブです</string>
+    <string name="overall_status_spatial_only">空間オーディオ有効</string>
+    <string name="overall_status_spatial_only_hint">Android 標準 Spatializer で再生できます</string>
+    <string name="overall_status_disabled">空間オーディオがオフです</string>
+    <string name="overall_status_disabled_hint">システム設定から空間オーディオを有効にしてください</string>
+    <string name="overall_status_standby">対応デバイス待機中</string>
+    <string name="overall_status_standby_hint">対応するヘッドフォンまたはスピーカーで空間化されます</string>
 </resources>

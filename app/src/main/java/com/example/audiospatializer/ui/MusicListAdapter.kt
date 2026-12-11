@@ -98,6 +98,7 @@ class MusicListAdapter(
     }
 
     private fun formatModeLabel(mode: String): String = when {
+        mode.contains("BINAURAL_ENHANCED", ignoreCase = true) -> "バイノーラル強化"
         mode.contains("CINEMA", ignoreCase = true) -> "シネマ"
         mode.contains("STUDIO", ignoreCase = true) -> "スタジオ"
         mode.contains("IMMERSIVE", ignoreCase = true) -> "イマーシブ"
