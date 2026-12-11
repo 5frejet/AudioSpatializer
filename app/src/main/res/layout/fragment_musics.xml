@@ -11,7 +11,8 @@
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:paddingHorizontal="16dp"
-        android:paddingTop="8dp"
+        android:paddingTop="6dp"
+        android:paddingBottom="16dp"
         android:clipToPadding="false"
         app:layout_constraintTop_toTopOf="parent"
         app:layout_constraintStart_toStartOf="parent"
@@ -19,37 +20,49 @@
         app:layout_constraintBottom_toTopOf="@id/playerCard"
         tools:listitem="@layout/item_music" />
 
+    <!-- Material 3 Expressive エンプティステート -->
     <com.google.android.material.card.MaterialCardView
         android:id="@+id/emptyCard"
+        style="@style/Widget.Expressive.Card.Tonal"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_marginHorizontal="24dp"
+        app:shapeAppearanceOverlay="@style/ShapeAppearance.Expressive.CardHero"
         app:layout_constraintTop_toTopOf="parent"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
-        app:cardCornerRadius="28dp"
-        app:cardElevation="0dp"
-        app:strokeWidth="0dp"
-        app:cardBackgroundColor="?attr/colorSurfaceContainerHigh"
-        android:visibility="gone">
+        android:visibility="gone"
+        tools:visibility="visible">
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:padding="32dp"
+            android:paddingHorizontal="28dp"
+            android:paddingVertical="36dp"
             android:gravity="center">
 
-            <com.google.android.material.imageview.ShapeableImageView
-                android:layout_width="64dp"
-                android:layout_height="64dp"
-                android:src="@drawable/ic_music_note_24"
-                android:background="?attr/colorPrimaryContainer"
-                app:tint="?attr/colorOnPrimaryContainer"
-                app:shapeAppearanceOverlay="@style/ShapeAppearance.Material3.Corner.Full"
-                android:padding="16dp"
-                android:layout_marginBottom="16dp" />
+            <FrameLayout
+                android:layout_width="76dp"
+                android:layout_height="76dp"
+                android:layout_marginBottom="20dp">
+
+                <ImageView
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:src="@drawable/bg_expressive_scallop"
+                    app:tint="?attr/colorPrimaryContainer"
+                    android:contentDescription="@null" />
+
+                <ImageView
+                    android:layout_width="32dp"
+                    android:layout_height="32dp"
+                    android:layout_gravity="center"
+                    android:src="@drawable/ic_music_note_24"
+                    app:tint="?attr/colorOnPrimaryContainer"
+                    android:contentDescription="@null" />
+            </FrameLayout>
 
             <TextView
                 android:id="@+id/empty"
@@ -57,6 +70,7 @@
                 android:layout_height="wrap_content"
                 android:text="@string/no_music_files"
                 android:textAppearance="?attr/textAppearanceHeadlineSmall"
+                android:fontFamily="sans-serif-medium"
                 android:textColor="?attr/colorOnSurface"
                 android:gravity="center"
                 android:layout_marginBottom="8dp" />
@@ -73,66 +87,140 @@
 
     </com.google.android.material.card.MaterialCardView>
 
+    <!-- Material 3 Expressive フローティング・ミニプレイヤー -->
     <com.google.android.material.card.MaterialCardView
         android:id="@+id/playerCard"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:layout_margin="16dp"
+        android:layout_marginHorizontal="16dp"
+        android:layout_marginBottom="16dp"
         android:visibility="gone"
+        tools:visibility="visible"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintBottom_toBottomOf="parent"
-        app:cardCornerRadius="24dp"
+        app:shapeAppearanceOverlay="@style/ShapeAppearance.Expressive.CardHero"
         app:cardElevation="6dp"
+        app:strokeWidth="1dp"
+        app:strokeColor="?attr/colorOutlineVariant"
         app:cardBackgroundColor="?attr/colorSurfaceContainerHigh">
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:padding="20dp">
+            android:paddingHorizontal="18dp"
+            android:paddingTop="16dp"
+            android:paddingBottom="14dp">
 
-            <TextView
-                android:id="@+id/playerTitle"
+            <!-- ヘッダー行: アイコン + タイトル/メタデータ + モーフィング再生FAB -->
+            <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:textAppearance="?attr/textAppearanceTitleMedium"
-                android:textColor="?attr/colorOnSurface"
-                android:text="@string/player_idle_title"
-                android:maxLines="1"
-                android:ellipsize="end" />
+                android:orientation="horizontal"
+                android:gravity="center_vertical">
 
-            <TextView
-                android:id="@+id/playerSubtitle"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:textAppearance="?attr/textAppearanceBodySmall"
-                android:textColor="?attr/colorOnSurfaceVariant"
-                android:text="@string/player_idle_subtitle"
-                android:maxLines="1"
-                android:ellipsize="end" />
+                <com.google.android.material.imageview.ShapeableImageView
+                    android:layout_width="46dp"
+                    android:layout_height="46dp"
+                    android:src="@drawable/ic_spatial_audio_24"
+                    android:background="?attr/colorPrimaryContainer"
+                    app:tint="?attr/colorOnPrimaryContainer"
+                    app:shapeAppearanceOverlay="@style/ShapeAppearance.Expressive.SquircleIcon"
+                    android:padding="11dp" />
 
-            <SeekBar
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:layout_marginHorizontal="14dp"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:id="@+id/playerTitle"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:textAppearance="?attr/textAppearanceTitleMedium"
+                        android:fontFamily="sans-serif-medium"
+                        android:textColor="?attr/colorOnSurface"
+                        android:text="@string/player_idle_title"
+                        android:maxLines="1"
+                        android:ellipsize="end" />
+
+                    <TextView
+                        android:id="@+id/playerSubtitle"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:textAppearance="?attr/textAppearanceBodySmall"
+                        android:fontFeatureSettings="tnum"
+                        android:textColor="?attr/colorOnSurfaceVariant"
+                        android:text="@string/player_idle_subtitle"
+                        android:maxLines="1"
+                        android:ellipsize="end" />
+                </LinearLayout>
+
+                <com.google.android.material.floatingactionbutton.FloatingActionButton
+                    android:id="@+id/playerPlayPause"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:src="@drawable/ic_play_24"
+                    app:fabCustomSize="52dp"
+                    app:elevation="0dp"
+                    app:hoveredFocusedTranslationZ="0dp"
+                    app:pressedTranslationZ="0dp"
+                    app:backgroundTint="?attr/colorPrimary"
+                    app:tint="?attr/colorOnPrimary"
+                    app:shapeAppearanceOverlay="@style/ShapeAppearance.Expressive.Pill"
+                    android:contentDescription="@string/player_play" />
+            </LinearLayout>
+
+            <!-- Expressive シークスライダー + タイムスタンプ -->
+            <com.google.android.material.slider.Slider
                 android:id="@+id/playerSeek"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:max="100"
-                android:progress="0" />
+                android:layout_marginTop="8dp"
+                android:valueFrom="0"
+                android:valueTo="1000"
+                android:value="0"
+                app:labelBehavior="gone"
+                app:trackHeight="10dp"
+                app:thumbWidth="4dp"
+                app:thumbHeight="24dp"
+                app:thumbTrackGapSize="5dp"
+                app:trackStopIndicatorSize="0dp" />
 
-            <!-- 再生/一時停止ボタン（中央配置） -->
-            <com.google.android.material.floatingactionbutton.FloatingActionButton
-                android:id="@+id/playerPlayPause"
-                android:layout_width="wrap_content"
+            <LinearLayout
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_gravity="center_horizontal"
-                android:layout_marginTop="12dp"
-                android:src="@drawable/ic_play_24"
-                app:fabSize="normal"
-                app:fabCustomSize="56dp"
-                app:shapeAppearance="@style/ShapeAppearance.Material3.Corner.Full"
-                android:contentDescription="@string/player_play" />
+                android:layout_marginTop="-6dp"
+                android:paddingHorizontal="4dp"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/playerElapsed"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="00:00"
+                    android:fontFeatureSettings="tnum"
+                    android:textAppearance="?attr/textAppearanceLabelSmall"
+                    android:textColor="?attr/colorOnSurfaceVariant" />
+
+                <Space
+                    android:layout_width="0dp"
+                    android:layout_height="0dp"
+                    android:layout_weight="1" />
+
+                <TextView
+                    android:id="@+id/playerDuration"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="00:00"
+                    android:fontFeatureSettings="tnum"
+                    android:textAppearance="?attr/textAppearanceLabelSmall"
+                    android:textColor="?attr/colorOnSurfaceVariant" />
+            </LinearLayout>
 
         </LinearLayout>
 

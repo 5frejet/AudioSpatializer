@@ -7,11 +7,14 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.PopupMenu
-import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.Toast
 import androidx.core.content.FileProvider
 import androidx.core.net.toUri
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.updateLayoutParams
+import androidx.core.view.updatePadding
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.lifecycleScope
@@ -28,6 +31,7 @@ import com.example.audiospatializer.service.PlaybackService
 import com.example.audiospatializer.util.FormatUtils
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.floatingactionbutton.FloatingActionButton
+import com.google.android.material.slider.Slider
 import com.google.android.material.textfield.TextInputEditText
 import com.google.android.material.textfield.TextInputLayout
 import com.google.common.util.concurrent.ListenableFuture
@@ -39,40 +43,43 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 /**
- * 音楽リスト・再生画面
- * 
+ * 音楽リスト・再生画面（Material 3 Expressive）
+ *
  * MediaSessionServiceと連携し、バックグラウンド再生とMediaStyle通知をサポート
  */
 class MusicsFragment : Fragment() {
-    
+
     private val viewModel: MusicsViewModel by viewModels()
-    
+
     // UI要素
     private lateinit var recycler: RecyclerView
     private lateinit var emptyCard: View
     private lateinit var playerCard: View
     private lateinit var playerTitle: TextView
     private lateinit var playerSubtitle: TextView
-    private lateinit var playerSeek: SeekBar
+    private lateinit var playerSeek: Slider
+    private lateinit var playerElapsed: TextView
+    private lateinit var playerDuration: TextView
     private lateinit var playPauseButton: FloatingActionButton
-    
+
     private var adapter: MusicListAdapter? = null
-    
+    private var isUserSeeking = false
+
     // Media3
     private var controllerFuture: ListenableFuture<MediaController>? = null
     private val controller: MediaController?
         get() = if (controllerFuture?.isDone == true) controllerFuture?.get() else null
-    
+
     private var progressJob: Job? = null
     private var currentTrack: ConvertedTrack? = null
 
     override fun onCreateView(
-        inflater: LayoutInflater, 
-        container: ViewGroup?, 
+        inflater: LayoutInflater,
+        container: ViewGroup?,
         savedInstanceState: Bundle?
     ): View? {
         val view = inflater.inflate(R.layout.fragment_musics, container, false)
-        
+
         // View初期化
         recycler = view.findViewById(R.id.recycler)
         emptyCard = view.findViewById(R.id.emptyCard)
@@ -80,6 +87,8 @@ class MusicsFragment : Fragment() {
         playerTitle = view.findViewById(R.id.playerTitle)
         playerSubtitle = view.findViewById(R.id.playerSubtitle)
         playerSeek = view.findViewById(R.id.playerSeek)
+        playerElapsed = view.findViewById(R.id.playerElapsed)
+        playerDuration = view.findViewById(R.id.playerDuration)
         playPauseButton = view.findViewById(R.id.playerPlayPause)
 
         // RecyclerView設定
@@ -90,20 +99,38 @@ class MusicsFragment : Fragment() {
         )
         recycler.adapter = adapter
 
-        // シークバー
-        playerSeek.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
-                if (fromUser) {
-                    controller?.seekTo(progress.toLong())
-                }
+        // Material 3 Expressive シークスライダー
+        playerSeek.addOnSliderTouchListener(object : Slider.OnSliderTouchListener {
+            override fun onStartTrackingTouch(slider: Slider) {
+                isUserSeeking = true
             }
-            override fun onStartTrackingTouch(seekBar: SeekBar?) {}
-            override fun onStopTrackingTouch(seekBar: SeekBar?) {}
-        })
 
-        // 再生/一時停止ボタン
+            override fun onStopTrackingTouch(slider: Slider) {
+                isUserSeeking = false
+                controller?.seekTo(slider.value.toLong())
+            }
+        })
+        playerSeek.addOnChangeListener { _, value, fromUser ->
+            if (fromUser) {
+                playerElapsed.text = FormatUtils.formatDuration(value.toLong())
+            }
+        }
+
+        // 再生/一時停止モーフィングFAB
+        ExpressiveMotion.attachPressSpring(playPauseButton, 0.92f)
         playPauseButton.setOnClickListener { togglePlayback() }
-        
+
+        // Edge-to-Edge ボトムインセット
+        val baseMarginBottom = (16 * resources.displayMetrics.density).toInt()
+        ViewCompat.setOnApplyWindowInsetsListener(view) { _, insets ->
+            val navBar = insets.getInsets(WindowInsetsCompat.Type.navigationBars())
+            playerCard.updateLayoutParams<ViewGroup.MarginLayoutParams> {
+                bottomMargin = baseMarginBottom + navBar.bottom
+            }
+            recycler.updatePadding(bottom = baseMarginBottom + navBar.bottom)
+            insets
+        }
+
         return view
     }
 
@@ -138,12 +165,12 @@ class MusicsFragment : Fragment() {
             requireContext(),
             ComponentName(requireContext(), PlaybackService::class.java)
         )
-        
+
         controllerFuture = MediaController.Builder(requireContext(), sessionToken).buildAsync()
         controllerFuture?.addListener(
             {
                 val mediaController = controller ?: return@addListener
-                
+
                 // プレイヤーリスナー設定
                 mediaController.addListener(object : Player.Listener {
                     override fun onPlaybackStateChanged(playbackState: Int) {
@@ -163,7 +190,7 @@ class MusicsFragment : Fragment() {
                         updatePlayerUi()
                     }
                 })
-                
+
                 // 既に再生中の場合はUIを更新
                 if (mediaController.mediaItemCount > 0) {
                     playerCard.visibility = View.VISIBLE
@@ -196,14 +223,15 @@ class MusicsFragment : Fragment() {
             Toast.makeText(requireContext(), R.string.player_missing_file, Toast.LENGTH_SHORT).show()
             return
         }
-        
+
         currentTrack = track
-        
+        adapter?.setPlayingTrackId(track.id)
+
         val mediaController = controller ?: run {
             Toast.makeText(requireContext(), "プレイヤー準備中...", Toast.LENGTH_SHORT).show()
             return
         }
-        
+
         // MediaItemを作成（メタデータ付き）
         val mediaItem = MediaItem.Builder()
             .setUri(file.toUri())
@@ -214,12 +242,15 @@ class MusicsFragment : Fragment() {
                     .build()
             )
             .build()
-        
+
         mediaController.setMediaItem(mediaItem)
         mediaController.prepare()
         mediaController.play()
-        
-        playerCard.visibility = View.VISIBLE
+
+        if (playerCard.visibility != View.VISIBLE) {
+            playerCard.visibility = View.VISIBLE
+            ExpressiveMotion.springPop(playerCard, 0.94f)
+        }
         startProgressUpdates()
         updatePlayerUi()
     }
@@ -232,13 +263,21 @@ class MusicsFragment : Fragment() {
         progressJob = viewLifecycleOwner.lifecycleScope.launch {
             while (isActive) {
                 val mediaController = controller
-                if (mediaController != null) {
-                    val duration = mediaController.duration.coerceAtLeast(0L).coerceAtMost(Int.MAX_VALUE.toLong())
-                    val position = mediaController.currentPosition.coerceAtLeast(0L).coerceAtMost(Int.MAX_VALUE.toLong())
-                    playerSeek.max = duration.toInt()
-                    playerSeek.progress = position.toInt()
+                if (mediaController != null && !isUserSeeking) {
+                    val rawDuration = mediaController.duration.takeIf { it > 0L }
+                        ?: currentTrack?.durationMs?.coerceAtLeast(1000L)
+                        ?: 1000L
+                    val safeDuration = rawDuration.coerceAtLeast(1000L)
+                    val safePos = mediaController.currentPosition.coerceIn(0L, safeDuration)
+
+                    if (playerSeek.valueTo != safeDuration.toFloat()) {
+                        playerSeek.valueTo = safeDuration.toFloat()
+                    }
+                    playerSeek.value = safePos.toFloat().coerceIn(playerSeek.valueFrom, playerSeek.valueTo)
+                    playerElapsed.text = FormatUtils.formatDuration(safePos)
+                    playerDuration.text = FormatUtils.formatDuration(safeDuration)
                 }
-                delay(500)
+                delay(300)
             }
         }
     }
@@ -261,14 +300,15 @@ class MusicsFragment : Fragment() {
     private fun updatePlayerUi() {
         val track = currentTrack
         val mediaController = controller
-        
+
         if (track == null && mediaController?.mediaItemCount == 0) {
             playerTitle.text = getString(R.string.player_idle_title)
             playerSubtitle.text = getString(R.string.player_idle_subtitle)
             playerCard.visibility = View.GONE
+            adapter?.setPlayingTrackId(null)
             return
         }
-        
+
         // トラック情報表示
         if (track != null) {
             playerTitle.text = track.displayName
@@ -279,17 +319,20 @@ class MusicsFragment : Fragment() {
                 track.channelCount
             )
             playerSubtitle.text = meta
+            playerDuration.text = FormatUtils.formatDuration(track.durationMs)
         } else if (mediaController != null && mediaController.mediaItemCount > 0) {
             val metadata = mediaController.mediaMetadata
             playerTitle.text = metadata.title ?: "Unknown"
             playerSubtitle.text = metadata.artist ?: ""
         }
-        
+
         val isPlaying = mediaController?.isPlaying == true
         playPauseButton.setImageResource(
             if (isPlaying) R.drawable.ic_pause_24 else R.drawable.ic_play_24
         )
-        playPauseButton.contentDescription = if (isPlaying) getString(R.string.player_pause) else getString(R.string.player_play)
+        playPauseButton.contentDescription =
+            if (isPlaying) getString(R.string.player_pause) else getString(R.string.player_play)
+        ExpressiveMotion.morphFabShape(playPauseButton, isPlaying)
     }
 
     /**
@@ -350,20 +393,19 @@ class MusicsFragment : Fragment() {
      */
     private fun showRenameDialog(track: ConvertedTrack) {
         val context = requireContext()
-        
-        // TextInputLayout + TextInputEditText を使用
+
         val inputLayout = TextInputLayout(context).apply {
             hint = getString(R.string.rename_dialog_hint)
             boxBackgroundMode = TextInputLayout.BOX_BACKGROUND_OUTLINE
             setPadding(48, 32, 48, 0)
         }
-        
+
         val editText = TextInputEditText(context).apply {
             setText(track.displayName)
             selectAll()
         }
         inputLayout.addView(editText)
-        
+
         MaterialAlertDialogBuilder(context)
             .setTitle(R.string.rename_dialog_title)
             .setView(inputLayout)
@@ -411,14 +453,14 @@ class MusicsFragment : Fragment() {
      */
     private fun performDelete(track: ConvertedTrack) {
         viewLifecycleOwner.lifecycleScope.launch {
-            // 再生中のトラックを削除する場合は停止
             if (currentTrack?.id == track.id) {
                 controller?.stop()
                 controller?.clearMediaItems()
                 currentTrack = null
+                adapter?.setPlayingTrackId(null)
                 playerCard.visibility = View.GONE
             }
-            
+
             val success = viewModel.deleteWithFile(track)
             if (success) {
                 Toast.makeText(requireContext(), R.string.delete_success, Toast.LENGTH_SHORT).show()

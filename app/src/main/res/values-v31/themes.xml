@@ -1,37 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources xmlns:tools="http://schemas.android.com/tools">
-    <!-- Dynamic Color対応テーマ (Android 12以上) -->
-    <!-- スマホの壁紙から自動生成されるカラーパレットを使用 -->
-    <style name="Base.Theme.AudioSpatializer" parent="Theme.Material3.DayNight.NoActionBar">
-        <!-- Dynamic Colorを有効化 -->
-        <item name="android:colorAccent">@android:color/system_accent1_400</item>
-        
-        <!-- Primary colors from system -->
-        <item name="colorPrimary">@android:color/system_accent1_600</item>
-        <item name="colorPrimaryContainer">@android:color/system_accent1_100</item>
-        <item name="colorOnPrimary">@android:color/system_accent1_0</item>
-        <item name="colorOnPrimaryContainer">@android:color/system_accent1_900</item>
-        
-        <!-- Secondary colors from system -->
-        <item name="colorSecondary">@android:color/system_accent2_600</item>
-        <item name="colorSecondaryContainer">@android:color/system_accent2_100</item>
-        <item name="colorOnSecondary">@android:color/system_accent2_0</item>
-        <item name="colorOnSecondaryContainer">@android:color/system_accent2_900</item>
-        
-        <!-- Tertiary colors from system -->
-        <item name="colorTertiary">@android:color/system_accent3_600</item>
-        <item name="colorTertiaryContainer">@android:color/system_accent3_100</item>
-        <item name="colorOnTertiary">@android:color/system_accent3_0</item>
-        <item name="colorOnTertiaryContainer">@android:color/system_accent3_900</item>
-        
-        <!-- Surface colors from system -->
-        <item name="colorSurface">@android:color/system_neutral1_10</item>
-        <item name="colorSurfaceVariant">@android:color/system_neutral2_100</item>
-        <item name="colorOnSurface">@android:color/system_neutral1_900</item>
-        <item name="colorOnSurfaceVariant">@android:color/system_neutral2_700</item>
-        
-        <!-- Outline -->
-        <item name="colorOutline">@android:color/system_neutral2_500</item>
+<resources>
+    <!-- Android 12+ Material 3 Expressive Dynamic Color Theme (Light/DayNight) -->
+    <style name="Base.Theme.AudioSpatializer" parent="Theme.Material3Expressive.DynamicColors.DayNight.NoActionBar">
+        <item name="android:windowBackground">?attr/colorSurface</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
     </style>
 
     <style name="Theme.AudioSpatializer" parent="Base.Theme.AudioSpatializer" />

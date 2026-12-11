@@ -2,6 +2,74 @@
 <resources>
     <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
+
+    <!-- Material 3 Expressive Acoustic Palette (Light fallback when Dynamic Color unavailable) -->
+    <color name="m3e_light_primary">#4B3CE0</color>
+    <color name="m3e_light_on_primary">#FFFFFF</color>
+    <color name="m3e_light_primary_container">#E3DFFF</color>
+    <color name="m3e_light_on_primary_container">#14066B</color>
+
+    <color name="m3e_light_secondary">#595B7A</color>
+    <color name="m3e_light_on_secondary">#FFFFFF</color>
+    <color name="m3e_light_secondary_container">#DFE0FF</color>
+    <color name="m3e_light_on_secondary_container">#171936</color>
+
+    <color name="m3e_light_tertiary">#006A60</color>
+    <color name="m3e_light_on_tertiary">#FFFFFF</color>
+    <color name="m3e_light_tertiary_container">#82F7E4</color>
+    <color name="m3e_light_on_tertiary_container">#00201C</color>
+
+    <color name="m3e_light_error">#BA1A1A</color>
+    <color name="m3e_light_on_error">#FFFFFF</color>
+    <color name="m3e_light_error_container">#FFDAD6</color>
+    <color name="m3e_light_on_error_container">#410002</color>
+
+    <color name="m3e_light_surface">#F8F7FD</color>
+    <color name="m3e_light_on_surface">#181822</color>
+    <color name="m3e_light_surface_variant">#E4E2F0</color>
+    <color name="m3e_light_on_surface_variant">#464556</color>
+    <color name="m3e_light_outline">#77758A</color>
+    <color name="m3e_light_outline_variant">#C8C5D9</color>
+    <color name="m3e_light_surface_container_lowest">#FFFFFF</color>
+    <color name="m3e_light_surface_container_low">#F2F1FA</color>
+    <color name="m3e_light_surface_container">#ECEBF5</color>
+    <color name="m3e_light_surface_container_high">#E6E5F0</color>
+    <color name="m3e_light_surface_container_highest">#DFDEEB</color>
+
+    <!-- Material 3 Expressive Acoustic Palette (Dark fallback) -->
+    <color name="m3e_dark_primary">#C4BEFF</color>
+    <color name="m3e_dark_on_primary">#210D96</color>
+    <color name="m3e_dark_primary_container">#3826C4</color>
+    <color name="m3e_dark_on_primary_container">#E5E1FF</color>
+
+    <color name="m3e_dark_secondary">#C2C3E5</color>
+    <color name="m3e_dark_on_secondary">#2B2D49</color>
+    <color name="m3e_dark_secondary_container">#414362</color>
+    <color name="m3e_dark_on_secondary_container">#DFE0FF</color>
+
+    <color name="m3e_dark_tertiary">#62DAC8</color>
+    <color name="m3e_dark_on_tertiary">#003731</color>
+    <color name="m3e_dark_tertiary_container">#005048</color>
+    <color name="m3e_dark_on_tertiary_container">#82F7E4</color>
+
+    <color name="m3e_dark_error">#FFB4AB</color>
+    <color name="m3e_dark_on_error">#690005</color>
+    <color name="m3e_dark_error_container">#93000A</color>
+    <color name="m3e_dark_on_error_container">#FFDAD6</color>
+
+    <color name="m3e_dark_surface">#10111A</color>
+    <color name="m3e_dark_on_surface">#E6E5F0</color>
+    <color name="m3e_dark_surface_variant">#454456</color>
+    <color name="m3e_dark_on_surface_variant">#C7C5D8</color>
+    <color name="m3e_dark_outline">#918FA2</color>
+    <color name="m3e_dark_outline_variant">#454456</color>
+    <color name="m3e_dark_surface_container_lowest">#0B0C14</color>
+    <color name="m3e_dark_surface_container_low">#181925</color>
+    <color name="m3e_dark_surface_container">#1E202E</color>
+    <color name="m3e_dark_surface_container_high">#282A3B</color>
+    <color name="m3e_dark_surface_container_highest">#333548</color>
+
+    <!-- Existing accent tokens kept for compatibility -->
     <color name="spatial_head_outline">#FF8AB4F8</color>
     <color name="spatial_head_pointer">#FF00BFA5</color>
     <color name="spatial_source_dot">#FFFFB300</color>

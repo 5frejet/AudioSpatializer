@@ -9,106 +9,138 @@
     <androidx.core.widget.NestedScrollView
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:fillViewport="true"
         android:clipToPadding="false"
-        android:paddingBottom="100dp">
+        android:fillViewport="true"
+        android:paddingBottom="126dp">
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:padding="20dp">
+            android:paddingHorizontal="16dp"
+            android:paddingTop="8dp">
 
-            <!-- ヒーローセクション -->
+            <!-- ライブ 5.1ch 空間音場ステージカード -->
             <com.google.android.material.card.MaterialCardView
-                android:id="@+id/mainCard"
+                android:id="@+id/soundfieldHeroCard"
+                style="@style/Widget.Expressive.Card.Hero"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                app:cardCornerRadius="32dp"
-                app:cardElevation="0dp"
-                app:strokeWidth="0dp"
-                style="@style/Widget.Material3.CardView.Filled">
+                app:cardBackgroundColor="?attr/colorSurfaceContainerLow">
 
-                <androidx.constraintlayout.widget.ConstraintLayout
+                <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:padding="28dp">
+                    android:gravity="center_horizontal"
+                    android:orientation="vertical"
+                    android:padding="20dp">
 
+                    <com.example.audiospatializer.ui.SpatialSoundfieldView
+                        android:id="@+id/realtimeSoundfieldView"
+                        android:layout_width="228dp"
+                        android:layout_height="212dp" />
 
-                    <!-- アイコン -->
-                    <com.google.android.material.card.MaterialCardView
-                        android:id="@+id/iconContainer"
-                        android:layout_width="72dp"
-                        android:layout_height="72dp"
-                        app:cardCornerRadius="24dp"
-                        app:cardElevation="0dp"
-                        app:cardBackgroundColor="?attr/colorPrimary"
-                        app:layout_constraintTop_toTopOf="parent"
-                        app:layout_constraintStart_toStartOf="parent">
-
-                        <ImageView
-                            android:layout_width="match_parent"
-                            android:layout_height="match_parent"
-                            android:src="@drawable/ic_spatial_audio_24"
-                            android:padding="18dp"
-                            app:tint="?attr/colorOnPrimary" />
-
-                    </com.google.android.material.card.MaterialCardView>
-
-                    <!-- タイトル -->
                     <TextView
-                        android:id="@+id/titleText"
-                        android:layout_width="0dp"
+                        android:id="@+id/fileNameText"
+                        android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginStart="20dp"
-                        android:text="@string/realtime_title"
-                        android:textAppearance="@style/TextAppearance.Material3.HeadlineMedium"
+                        android:layout_marginTop="8dp"
+                        android:ellipsize="middle"
+                        android:gravity="center"
+                        android:singleLine="true"
+                        android:text="@string/placeholder_no_file_selected"
+                        android:textAppearance="?attr/textAppearanceTitleMedium"
                         android:textColor="?attr/colorOnSurface"
-                        android:textStyle="bold"
-                        app:layout_constraintEnd_toEndOf="parent"
-                        app:layout_constraintStart_toEndOf="@id/iconContainer"
-                        app:layout_constraintTop_toTopOf="@id/iconContainer" />
+                        android:textStyle="bold" />
 
-                    <!-- 説明文 -->
                     <TextView
-                        android:id="@+id/descText"
-                        android:layout_width="0dp"
+                        android:id="@+id/statusMetaText"
+                        android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginStart="20dp"
                         android:layout_marginTop="4dp"
-                        android:text="@string/realtime_description"
-                        android:textAppearance="@style/TextAppearance.Material3.LabelLarge"
-                        android:textColor="?attr/colorOnSurfaceVariant"
-                        app:layout_constraintEnd_toEndOf="parent"
-                        app:layout_constraintStart_toEndOf="@id/iconContainer"
-                        app:layout_constraintTop_toBottomOf="@id/titleText" />
+                        android:gravity="center"
+                        android:text="@string/placeholder_select_file_hint"
+                        android:textAppearance="?attr/textAppearanceBodySmall"
+                        android:textColor="?attr/colorOnSurfaceVariant" />
 
-                </androidx.constraintlayout.widget.ConstraintLayout>
+                    <!-- 再生シークスライダー（ファイル読み込み後に表示） -->
+                    <LinearLayout
+                        android:id="@+id/seekSection"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:orientation="vertical"
+                        android:visibility="gone"
+                        tools:visibility="visible">
+
+                        <com.google.android.material.slider.Slider
+                            android:id="@+id/realtimeSeekSlider"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:contentDescription="@string/realtime_title"
+                            android:value="0"
+                            android:valueFrom="0"
+                            android:valueTo="100"
+                            app:labelBehavior="gone"
+                            app:thumbHeight="24dp"
+                            app:thumbTrackGapSize="5dp"
+                            app:thumbWidth="4dp"
+                            app:trackHeight="8dp" />
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:orientation="horizontal">
+
+                            <TextView
+                                android:id="@+id/realtimePositionText"
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:fontFeatureSettings="tnum"
+                                android:text="00:00"
+                                android:textAppearance="?attr/textAppearanceLabelSmall"
+                                android:textColor="?attr/colorOnSurfaceVariant" />
+
+                            <TextView
+                                android:id="@+id/realtimeDurationText"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:fontFeatureSettings="tnum"
+                                android:text="00:00"
+                                android:textAppearance="?attr/textAppearanceLabelSmall"
+                                android:textColor="?attr/colorOnSurfaceVariant" />
+
+                        </LinearLayout>
+
+                    </LinearLayout>
+
+                </LinearLayout>
 
             </com.google.android.material.card.MaterialCardView>
 
             <!-- 警告カード -->
             <com.google.android.material.card.MaterialCardView
                 android:id="@+id/warningCard"
+                style="@style/Widget.Expressive.Card.Tonal"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="16dp"
+                android:layout_marginTop="12dp"
                 android:visibility="gone"
-                app:cardCornerRadius="20dp"
-                app:cardElevation="0dp"
                 app:cardBackgroundColor="?attr/colorErrorContainer"
-                tools:visibility="visible">
+                app:cardCornerRadius="20dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:orientation="horizontal"
                     android:gravity="center_vertical"
-                    android:padding="16dp">
+                    android:orientation="horizontal"
+                    android:padding="14dp">
 
                     <ImageView
-                        android:layout_width="24dp"
-                        android:layout_height="24dp"
+                        android:layout_width="22dp"
+                        android:layout_height="22dp"
+                        android:contentDescription="@null"
                         android:src="@drawable/ic_warning_24"
                         app:tint="?attr/colorOnErrorContainer" />
 
@@ -116,29 +148,22 @@
                         android:id="@+id/warningText"
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
-                        android:layout_weight="1"
                         android:layout_marginStart="12dp"
-                        android:textAppearance="@style/TextAppearance.Material3.BodyMedium"
-                        android:textColor="?attr/colorOnErrorContainer"
-                        tools:text="エラーメッセージ" />
+                        android:layout_weight="1"
+                        android:textAppearance="?attr/textAppearanceBodySmall"
+                        android:textColor="?attr/colorOnErrorContainer" />
 
                 </LinearLayout>
 
             </com.google.android.material.card.MaterialCardView>
 
-            <!-- Spotify連携カード -->
+            <!-- リアルタイム 音響DSPチューニングカード -->
             <com.google.android.material.card.MaterialCardView
-                android:id="@+id/spotifyCard"
+                android:id="@+id/tuningCard"
+                style="@style/Widget.Expressive.Card.Tonal"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="16dp"
-                android:visibility="gone"
-                app:cardCornerRadius="24dp"
-                app:cardElevation="0dp"
-                app:strokeWidth="2dp"
-                app:strokeColor="#1DB954"
-                style="@style/Widget.Material3.CardView.Outlined"
-                tools:visibility="visible">
+                android:layout_marginTop="14dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -146,258 +171,239 @@
                     android:orientation="vertical"
                     android:padding="20dp">
 
-                    <LinearLayout
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/tuning_section_title"
+                        android:textAppearance="?attr/textAppearanceTitleMedium"
+                        android:textColor="?attr/colorOnSurface"
+                        android:textStyle="bold" />
+
+                    <!-- Expressive 接続ボタングループ（プロファイル即時切替） -->
+                    <com.google.android.material.button.MaterialButtonToggleGroup
+                        android:id="@+id/realtimeProfileGroup"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:orientation="horizontal"
-                        android:gravity="center_vertical">
+                        android:layout_marginTop="12dp"
+                        app:checkedButton="@id/btnProfileImmersive"
+                        app:selectionRequired="true"
+                        app:singleSelection="true">
 
-                        <com.google.android.material.card.MaterialCardView
-                            android:layout_width="52dp"
-                            android:layout_height="52dp"
-                            app:cardCornerRadius="14dp"
-                            app:cardElevation="0dp"
-                            app:cardBackgroundColor="#1DB954">
-
-                            <ImageView
-                                android:layout_width="match_parent"
-                                android:layout_height="match_parent"
-                                android:src="@drawable/ic_music_note_24"
-                                android:padding="12dp"
-                                app:tint="@android:color/white" />
-
-                        </com.google.android.material.card.MaterialCardView>
-
-                        <LinearLayout
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnProfileImmersive"
+                            style="@style/Widget.Expressive.SegmentedButton"
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
-                            android:layout_marginStart="16dp"
-                            android:orientation="vertical">
+                            android:text="@string/profile_immersive_short" />
 
-                            <TextView
-                                android:id="@+id/spotifyTrackText"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:textAppearance="@style/TextAppearance.Material3.TitleMedium"
-                                android:textColor="?attr/colorOnSurface"
-                                android:maxLines="1"
-                                android:ellipsize="end"
-                                tools:text="曲名がここに表示されます" />
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnProfileCinema"
+                            style="@style/Widget.Expressive.SegmentedButton"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:text="@string/profile_cinema_short" />
 
-                            <TextView
-                                android:id="@+id/spotifyArtistText"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:layout_marginTop="2dp"
-                                android:textAppearance="@style/TextAppearance.Material3.BodyMedium"
-                                android:textColor="?attr/colorOnSurfaceVariant"
-                                android:maxLines="1"
-                                android:ellipsize="end"
-                                tools:text="アーティスト名" />
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnProfileStudio"
+                            style="@style/Widget.Expressive.SegmentedButton"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:text="@string/profile_studio_short" />
 
-                        </LinearLayout>
+                    </com.google.android.material.button.MaterialButtonToggleGroup>
+
+                    <!-- 空間の広がり -->
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="16dp"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:text="@string/tuning_width_label"
+                            android:textAppearance="?attr/textAppearanceLabelLarge"
+                            android:textColor="?attr/colorOnSurface" />
+
+                        <TextView
+                            android:id="@+id/intensityValueText"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:fontFeatureSettings="tnum"
+                            android:text="75%"
+                            android:textAppearance="?attr/textAppearanceLabelLarge"
+                            android:textColor="?attr/colorPrimary" />
+
+                    </LinearLayout>
+
+                    <com.google.android.material.slider.Slider
+                        android:id="@+id/intensitySlider"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:contentDescription="@string/tuning_width_label"
+                        android:value="0.75"
+                        android:valueFrom="0.0"
+                        android:valueTo="1.0"
+                        app:labelBehavior="gone"
+                        app:thumbHeight="28dp"
+                        app:thumbTrackGapSize="6dp"
+                        app:thumbWidth="4dp"
+                        app:trackHeight="12dp" />
+
+                    <!-- 残響・アンビエンス -->
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:text="@string/tuning_ambience_label"
+                            android:textAppearance="?attr/textAppearanceLabelLarge"
+                            android:textColor="?attr/colorOnSurface" />
+
+                        <TextView
+                            android:id="@+id/ambienceValueText"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:fontFeatureSettings="tnum"
+                            android:text="36%"
+                            android:textAppearance="?attr/textAppearanceLabelLarge"
+                            android:textColor="?attr/colorSecondary" />
+
+                    </LinearLayout>
+
+                    <com.google.android.material.slider.Slider
+                        android:id="@+id/ambienceSlider"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:contentDescription="@string/tuning_ambience_label"
+                        android:value="0.36"
+                        android:valueFrom="0.0"
+                        android:valueTo="1.0"
+                        app:labelBehavior="gone"
+                        app:thumbHeight="28dp"
+                        app:thumbTrackGapSize="6dp"
+                        app:thumbWidth="4dp"
+                        app:trackColorActive="?attr/colorSecondary"
+                        app:trackHeight="12dp" />
+
+                    <!-- 低音 LFE -->
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:text="@string/tuning_bass_label"
+                            android:textAppearance="?attr/textAppearanceLabelLarge"
+                            android:textColor="?attr/colorOnSurface" />
+
+                        <TextView
+                            android:id="@+id/bassValueText"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:fontFeatureSettings="tnum"
+                            android:text="50%"
+                            android:textAppearance="?attr/textAppearanceLabelLarge"
+                            android:textColor="?attr/colorTertiary" />
+
+                    </LinearLayout>
+
+                    <com.google.android.material.slider.Slider
+                        android:id="@+id/bassSlider"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:contentDescription="@string/tuning_bass_label"
+                        android:value="0.50"
+                        android:valueFrom="0.0"
+                        android:valueTo="1.0"
+                        app:labelBehavior="gone"
+                        app:thumbHeight="28dp"
+                        app:thumbTrackGapSize="6dp"
+                        app:thumbWidth="4dp"
+                        app:trackColorActive="?attr/colorTertiary"
+                        app:trackHeight="12dp" />
+
+                </LinearLayout>
+
+            </com.google.android.material.card.MaterialCardView>
+
+            <!-- 外部プレイヤー連携カード（検出時のみ表示） -->
+            <com.google.android.material.card.MaterialCardView
+                android:id="@+id/spotifyCard"
+                style="@style/Widget.Expressive.Card.Tonal"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="14dp"
+                android:visibility="gone"
+                app:cardBackgroundColor="?attr/colorTertiaryContainer">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:padding="16dp">
+
+                    <com.google.android.material.imageview.ShapeableImageView
+                        android:layout_width="44dp"
+                        android:layout_height="44dp"
+                        android:background="?attr/colorTertiary"
+                        android:contentDescription="@null"
+                        android:padding="10dp"
+                        android:src="@drawable/ic_music_note_24"
+                        app:shapeAppearanceOverlay="@style/ShapeAppearance.Expressive.SquircleIcon"
+                        app:tint="?attr/colorOnTertiary" />
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="12dp"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            android:id="@+id/spotifyTrackText"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:ellipsize="end"
+                            android:maxLines="1"
+                            android:textAppearance="?attr/textAppearanceTitleSmall"
+                            android:textColor="?attr/colorOnTertiaryContainer"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/spotifyArtistText"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:ellipsize="end"
+                            android:maxLines="1"
+                            android:textAppearance="?attr/textAppearanceBodySmall"
+                            android:textColor="?attr/colorOnTertiaryContainer"
+                            android:alpha="0.82" />
 
                     </LinearLayout>
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/btnSpotifySync"
-                        style="@style/Widget.Material3.Button.TonalButton"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="16dp"
-                        android:text="🎧 Spotify連携を有効化"
-                        app:cornerRadius="16dp" />
-
-                </LinearLayout>
-
-            </com.google.android.material.card.MaterialCardView>
-
-            <!-- ファイル未選択時のプレースホルダーカード -->
-            <com.google.android.material.card.MaterialCardView
-                android:id="@+id/placeholderCard"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="16dp"
-                android:visibility="visible"
-                app:cardCornerRadius="28dp"
-                app:cardElevation="0dp"
-                app:strokeWidth="2dp"
-                app:strokeColor="?attr/colorOutlineVariant"
-                style="@style/Widget.Material3.CardView.Outlined">
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="vertical"
-                    android:gravity="center"
-                    android:padding="32dp">
-
-                    <com.google.android.material.card.MaterialCardView
-                        android:layout_width="64dp"
-                        android:layout_height="64dp"
-                        app:cardCornerRadius="20dp"
-                        app:cardElevation="0dp"
-                        app:cardBackgroundColor="?attr/colorSurfaceVariant">
-
-                        <ImageView
-                            android:layout_width="match_parent"
-                            android:layout_height="match_parent"
-                            android:src="@drawable/ic_music_note_24"
-                            android:padding="16dp"
-                            app:tint="?attr/colorOnSurfaceVariant" />
-
-                    </com.google.android.material.card.MaterialCardView>
-
-                    <TextView
+                        style="@style/Widget.Material3.Button.TextButton"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="16dp"
-                        android:text="@string/placeholder_no_file_selected"
-                        android:textAppearance="@style/TextAppearance.Material3.TitleMedium"
-                        android:textColor="?attr/colorOnSurface" />
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="4dp"
-                        android:text="@string/placeholder_select_file_hint"
-                        android:textAppearance="@style/TextAppearance.Material3.BodyMedium"
-                        android:textColor="?attr/colorOnSurfaceVariant"
-                        android:gravity="center" />
-
-                </LinearLayout>
-
-            </com.google.android.material.card.MaterialCardView>
-
-            <!-- ステータスカード -->
-            <com.google.android.material.card.MaterialCardView
-                android:id="@+id/statusCard"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="16dp"
-                android:visibility="gone"
-                app:cardCornerRadius="28dp"
-                app:cardElevation="0dp"
-                app:strokeWidth="1dp"
-                app:strokeColor="?attr/colorOutlineVariant"
-                style="@style/Widget.Material3.CardView.Outlined"
-                tools:visibility="gone">
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="vertical"
-                    android:padding="24dp">
-
-                    <!-- Now Playing セクション -->
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:orientation="horizontal"
-                        android:gravity="center_vertical">
-
-                        <!-- パルスアニメーション用のドット -->
-                        <View
-                            android:id="@+id/pulseIndicator"
-                            android:layout_width="12dp"
-                            android:layout_height="12dp"
-                            android:background="@drawable/bg_pulse_indicator" />
-
-                        <TextView
-                            android:id="@+id/statusText"
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:layout_marginStart="12dp"
-                            android:text="準備完了"
-                            android:textAppearance="@style/TextAppearance.Material3.TitleMedium"
-                            android:textColor="?attr/colorOnSurface" />
-
-                    </LinearLayout>
-
-                    <!-- ファイル名 -->
-                    <TextView
-                        android:id="@+id/fileNameText"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
-                        android:layout_marginStart="24dp"
-                        android:textAppearance="@style/TextAppearance.Material3.BodyMedium"
-                        android:textColor="?attr/colorOnSurfaceVariant"
-                        android:ellipsize="middle"
-                        android:singleLine="true"
-                        tools:text="sample_music.mp3" />
-
-                    <!-- ステータスチップ -->
-                    <com.google.android.material.chip.ChipGroup
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="16dp">
-
-                        <com.google.android.material.chip.Chip
-                            android:id="@+id/chipSpatializer"
-                            style="@style/Widget.Material3.Chip.Assist"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="Spatial Audio"
-                            app:chipIcon="@drawable/ic_spatial_audio_24"
-                            app:chipIconTint="?attr/colorPrimary" />
-
-                        <com.google.android.material.chip.Chip
-                            android:id="@+id/chipHeadTracking"
-                            style="@style/Widget.Material3.Chip.Assist"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="Head Tracking"
-                            app:chipIcon="@drawable/ic_spatial_tracking_24"
-                            app:chipIconTint="?attr/colorPrimary" />
-
-                    </com.google.android.material.chip.ChipGroup>
-
-                    <!-- 互換性維持用 -->
-                    <TextView
-                        android:id="@+id/spatializerStatusText"
-                        android:layout_width="wrap_content"
-                        android:layout_height="0dp"
-                        android:visibility="gone" />
-
-                    <TextView
-                        android:id="@+id/headTrackingStatusText"
-                        android:layout_width="wrap_content"
-                        android:layout_height="0dp"
-                        android:visibility="gone" />
-
-                    <!-- 互換性維持用（非表示） -->
-                    <com.google.android.material.textfield.TextInputLayout
-                        android:id="@+id/modeSelector"
-                        style="@style/Widget.Material3.TextInputLayout.FilledBox.ExposedDropdownMenu"
-                        android:layout_width="match_parent"
-                        android:layout_height="0dp"
-                        android:visibility="gone">
-
-                        <AutoCompleteTextView
-                            android:id="@+id/modeDropdown"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:inputType="none" />
-
-                    </com.google.android.material.textfield.TextInputLayout>
-
-                    <TextView
-                        android:id="@+id/intensityLabel"
-                        android:layout_width="wrap_content"
-                        android:layout_height="0dp"
-                        android:visibility="gone" />
-
-                    <com.google.android.material.slider.Slider
-                        android:id="@+id/intensitySlider"
-                        android:layout_width="match_parent"
-                        android:layout_height="0dp"
-                        android:visibility="gone"
-                        android:valueFrom="0.0"
-                        android:valueTo="1.0"
-                        android:value="0.7" />
+                        android:text="@string/btn_settings"
+                        android:textColor="?attr/colorOnTertiaryContainer" />
 
                 </LinearLayout>
 
@@ -407,59 +413,55 @@
 
     </androidx.core.widget.NestedScrollView>
 
-    <!-- フローティングコントロールバー -->
+    <!-- Material 3 Expressive フローティングコントロールバー -->
     <com.google.android.material.card.MaterialCardView
         android:id="@+id/controlBar"
-        android:layout_width="match_parent"
+        style="@style/Widget.Expressive.FloatingDock"
+        android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_gravity="bottom"
-        android:layout_margin="16dp"
-        app:cardCornerRadius="32dp"
-        app:cardElevation="8dp"
-        app:cardBackgroundColor="?attr/colorSurfaceContainerHigh">
+        android:layout_gravity="bottom|center_horizontal"
+        android:layout_marginBottom="16dp">
 
         <LinearLayout
-            android:layout_width="match_parent"
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:orientation="horizontal"
             android:gravity="center"
-            android:padding="12dp">
+            android:orientation="horizontal"
+            android:paddingHorizontal="14dp"
+            android:paddingVertical="10dp">
 
-            <!-- ファイル選択 -->
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnSelectFile"
                 style="@style/Widget.Material3.Button.IconButton.Filled.Tonal"
-                android:layout_width="56dp"
-                android:layout_height="56dp"
+                android:layout_width="52dp"
+                android:layout_height="52dp"
+                android:contentDescription="@string/pick_audio"
                 app:icon="@drawable/ic_folder_open_24"
-                app:iconSize="24dp"
-                app:shapeAppearanceOverlay="@style/ShapeAppearance.Material3.Corner.Large"
-                android:contentDescription="ファイルを選択" />
+                app:iconSize="22dp"
+                app:shapeAppearanceOverlay="@style/ShapeAppearance.Expressive.Pill" />
 
-            <!-- 再生/一時停止 -->
             <com.google.android.material.floatingactionbutton.FloatingActionButton
                 android:id="@+id/btnPlayPause"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginHorizontal="20dp"
-                android:src="@drawable/ic_play_24"
+                android:layout_marginHorizontal="18dp"
+                android:contentDescription="@string/player_play"
                 android:enabled="false"
-                app:fabSize="normal"
-                app:fabCustomSize="64dp"
-                app:shapeAppearance="@style/ShapeAppearance.Material3.Corner.Full"
-                android:contentDescription="再生" />
+                android:src="@drawable/ic_play_24"
+                app:elevation="0dp"
+                app:fabCustomSize="62dp"
+                app:shapeAppearance="@style/ShapeAppearance.Expressive.Pill" />
 
-            <!-- 停止 -->
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnStop"
                 style="@style/Widget.Material3.Button.IconButton.Filled.Tonal"
-                android:layout_width="56dp"
-                android:layout_height="56dp"
+                android:layout_width="52dp"
+                android:layout_height="52dp"
+                android:contentDescription="@string/realtime_stop"
                 android:enabled="false"
                 app:icon="@drawable/ic_stop_24"
-                app:iconSize="24dp"
-                app:shapeAppearanceOverlay="@style/ShapeAppearance.Material3.Corner.Large"
-                android:contentDescription="停止" />
+                app:iconSize="22dp"
+                app:shapeAppearanceOverlay="@style/ShapeAppearance.Expressive.Pill" />
 
         </LinearLayout>
 

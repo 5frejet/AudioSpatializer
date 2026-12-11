@@ -1,0 +1,10 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="72dp"
+    android:height="72dp"
+    android:viewportWidth="72"
+    android:viewportHeight="72">
+    <!-- Material 3 Expressive organic 8-lobe soft-burst / cookie emblem shape -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M36,3 C40.8,3 44.3,6.6 48.2,8.4 C52.1,10.2 57.1,9.7 60.2,12.8 C63.3,15.9 62.8,20.9 64.6,24.8 C66.4,28.7 70,32.2 70,37 C70,41.8 66.4,45.3 64.6,49.2 C62.8,53.1 63.3,58.1 60.2,61.2 C57.1,64.3 52.1,63.8 48.2,65.6 C44.3,67.4 40.8,71 36,71 C31.2,71 27.7,67.4 23.8,65.6 C19.9,63.8 14.9,64.3 11.8,61.2 C8.7,58.1 9.2,53.1 7.4,49.2 C5.6,45.3 2,41.8 2,37 C2,32.2 5.6,28.7 7.4,24.8 C9.2,20.9 8.7,15.9 11.8,12.8 C14.9,9.7 19.9,10.2 23.8,8.4 C27.7,6.6 31.2,3 36,3 Z" />
+</vector>

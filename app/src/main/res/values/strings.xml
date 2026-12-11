@@ -26,13 +26,33 @@
     <string name="conversion_failed">変換に失敗しました。別のファイルをお試しください。</string>
     
     <!-- Output Mode Selection -->
-    <string name="output_mode_title">出力モード</string>
-    <string name="output_mode_hint">モードを選択</string>
-    <string name="output_mode_immersive">品質優先</string>
-    <string name="output_mode_immersive_desc">没入感のあるサラウンド音声を提供します。</string>
-    <string name="output_mode_fast">速度優先</string>
-    <string name="output_mode_fast_desc">没入感より速度を優先して変換します。</string>
+    <string name="output_mode_title">空間プロファイル</string>
+    <string name="output_mode_hint">プロファイルを選択</string>
+    <string name="output_mode_immersive">イマーシブ 5.1ch</string>
+    <string name="output_mode_immersive_desc">適応型Mid-Side定位とSchroederオールパス拡散、24dB/oct LR4バス管理で立体的な音場を生成します。</string>
+    <string name="output_mode_cinema">シネマ 5.1ch</string>
+    <string name="output_mode_cinema_desc">センターボーカル定位と深いLFEサブベース、広い後方アンビエンスを強化した映画・ライブ向けプロファイル。</string>
+    <string name="output_mode_studio">スタジオ 5.1ch</string>
+    <string name="output_mode_studio_desc">原音の輪郭と位相の正確さを優先しつつ、控えめな広がりを加えるモニター向けプロファイル。</string>
+    <string name="output_mode_71">7.1ch サラウンド</string>
+    <string name="output_mode_71_desc">側方(SL/SR)と後方(BL/BR)を独立分離し、8チャンネルで包み込む空間オーディオを生成します。</string>
+    <string name="output_mode_fast">高速 5.1ch</string>
+    <string name="output_mode_fast_desc">2次LPFと非対称Haas遅延・ソフトリミッターによる軽量高速エンジンで素早く変換します。</string>
     <string name="status_spatializing">空間化中</string>
+
+    <!-- Acoustic Tuning Labels -->
+    <string name="tuning_section_title">音響チューニング</string>
+    <string name="tuning_width_label">空間の広がり</string>
+    <string name="tuning_ambience_label">残響・アンビエンス</string>
+    <string name="tuning_bass_label">低音 LFE</string>
+    <string name="profile_immersive_short">イマーシブ</string>
+    <string name="profile_cinema_short">シネマ</string>
+    <string name="profile_studio_short">スタジオ</string>
+    <string name="profile_71_short">7.1ch</string>
+    <string name="profile_fast_short">高速</string>
+    <string name="soundfield_preview_label">仮想音場マップ</string>
+    <string name="device_tap_detail">詳細</string>
+    <string name="supported_devices_section">対応ヘッドトラッキング機器</string>
     
     <string name="share_audio_title">共有: %1$s</string>
     <string name="share_audio_error">共有できませんでした</string>
@@ -41,6 +61,7 @@
     <string name="action_rename">名前を変更</string>
     <string name="action_share">共有</string>
     <string name="action_delete">削除</string>
+    <string name="menu_more_options">その他のオプション</string>
     <string name="rename_dialog_title">ファイル名を変更</string>
     <string name="rename_dialog_hint">新しいファイル名</string>
     <string name="rename_success">名前を変更しました</string>

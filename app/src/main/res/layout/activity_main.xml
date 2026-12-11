@@ -5,7 +5,6 @@
     android:id="@+id/root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:fitsSystemWindows="true"
     android:background="?attr/colorSurface"
     tools:context=".MainActivity">
 
@@ -13,9 +12,9 @@
         android:id="@+id/appBar"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:fitsSystemWindows="true"
         android:background="?attr/colorSurface"
         app:elevation="0dp"
+        app:liftOnScroll="false"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintTop_toTopOf="parent">
@@ -24,114 +23,88 @@
             android:id="@+id/toolbar"
             style="@style/Widget.Material3.Toolbar"
             android:layout_width="match_parent"
-            android:layout_height="64dp"
-            android:title="@string/app_name"
-            android:titleTextAppearance="?attr/textAppearanceHeadlineSmall"
-            app:titleCentered="true"
-            android:background="?attr/colorSurface" />
+            android:layout_height="56dp"
+            android:background="?attr/colorSurface"
+            app:title="@string/app_name"
+            app:titleCentered="false"
+            app:titleMarginStart="20dp"
+            app:titleTextAppearance="?attr/textAppearanceHeadlineSmall"
+            app:titleTextColor="?attr/colorOnSurface" />
 
-        <!-- 統合デバイスカード（1枚のみ表示） -->
+        <!-- Expressive 統合デバイスステータスカード -->
         <com.google.android.material.card.MaterialCardView
             android:id="@+id/deviceCard"
+            style="@style/Widget.Expressive.Card.Tonal"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginHorizontal="16dp"
-            android:layout_marginBottom="8dp"
+            android:layout_marginBottom="10dp"
             android:clickable="true"
             android:focusable="true"
-            app:cardCornerRadius="16dp"
-            app:cardElevation="0dp"
-            app:strokeWidth="1dp"
-            app:strokeColor="?attr/colorOutlineVariant"
-            app:cardBackgroundColor="?attr/colorSurfaceContainerLow"
+            app:cardCornerRadius="24dp"
             app:rippleColor="?attr/colorPrimaryContainer">
 
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:gravity="center_vertical"
                 android:orientation="horizontal"
-                android:padding="12dp"
-                android:gravity="center_vertical">
+                android:paddingHorizontal="14dp"
+                android:paddingVertical="12dp">
 
-                <ImageView
-                    android:id="@+id/deviceIcon"
-                    android:layout_width="36dp"
-                    android:layout_height="36dp"
-                    android:src="@drawable/ic_headphones_off_24"
-                    android:background="@drawable/bg_icon_circle"
-                    android:backgroundTint="?attr/colorErrorContainer"
-                    android:padding="8dp"
-                    app:tint="?attr/colorOnErrorContainer"
-                    android:contentDescription="@string/headphone_icon_desc" />
+                <FrameLayout
+                    android:layout_width="44dp"
+                    android:layout_height="44dp">
+
+                    <ImageView
+                        android:id="@+id/deviceIconBg"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:src="@drawable/bg_expressive_scallop"
+                        app:tint="?attr/colorErrorContainer"
+                        android:contentDescription="@null" />
+
+                    <ImageView
+                        android:id="@+id/deviceIcon"
+                        android:layout_width="22dp"
+                        android:layout_height="22dp"
+                        android:layout_gravity="center"
+                        android:src="@drawable/ic_headphones_off_24"
+                        app:tint="?attr/colorOnErrorContainer"
+                        android:contentDescription="@string/headphone_icon_desc" />
+
+                </FrameLayout>
 
                 <LinearLayout
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
+                    android:layout_marginStart="14dp"
+                    android:layout_marginEnd="8dp"
                     android:layout_weight="1"
-                    android:layout_marginStart="12dp"
                     android:orientation="vertical">
 
                     <TextView
                         android:id="@+id/deviceName"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
+                        android:ellipsize="end"
+                        android:maxLines="1"
                         android:textAppearance="?attr/textAppearanceTitleSmall"
                         android:textColor="?attr/colorOnSurface"
-                        tools:text="Headphones" />
+                        android:textStyle="bold"
+                        tools:text="Pixel Buds Pro 2" />
 
-                    <LinearLayout
-                        android:id="@+id/badgeContainer"
+                    <!-- クリーンなテキストメタデータ（ゼロピル表現） -->
+                    <TextView
+                        android:id="@+id/deviceMetaLine"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:orientation="horizontal"
-                        android:layout_marginTop="4dp">
-
-                        <!-- 空間オーディオバッジ -->
-                        <TextView
-                            android:id="@+id/spatialAudioBadge"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="@string/badge_spatial_audio"
-                            android:textAppearance="?attr/textAppearanceLabelSmall"
-                            android:textColor="?attr/colorOnSecondaryContainer"
-                            android:background="@drawable/bg_badge"
-                            android:backgroundTint="?attr/colorSecondaryContainer"
-                            android:paddingHorizontal="8dp"
-                            android:paddingVertical="2dp"
-                            android:clickable="true"
-                            android:focusable="true" />
-
-                        <!-- ヘッドトラッキングバッジ -->
-                        <TextView
-                            android:id="@+id/headTrackingBadge"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_marginStart="6dp"
-                            android:text="@string/badge_head_tracking"
-                            android:textAppearance="?attr/textAppearanceLabelSmall"
-                            android:textColor="?attr/colorOnTertiaryContainer"
-                            android:background="@drawable/bg_badge"
-                            android:backgroundTint="?attr/colorTertiaryContainer"
-                            android:paddingHorizontal="8dp"
-                            android:paddingVertical="2dp"
-                            android:clickable="true"
-                            android:focusable="true" />
-
-                        <!-- トランスオーラルモードバッジ（未対応時のみ） -->
-                        <TextView
-                            android:id="@+id/transauralBadge"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="@string/badge_transaural_not_supported"
-                            android:textAppearance="?attr/textAppearanceLabelSmall"
-                            android:textColor="?attr/colorOnSurfaceVariant"
-                            android:background="@drawable/bg_badge"
-                            android:backgroundTint="?attr/colorSurfaceVariant"
-                            android:paddingHorizontal="8dp"
-                            android:paddingVertical="2dp"
-                            android:visibility="gone" />
-
-                    </LinearLayout>
+                        android:layout_marginTop="2dp"
+                        android:ellipsize="end"
+                        android:maxLines="1"
+                        android:textAppearance="?attr/textAppearanceBodySmall"
+                        android:textColor="?attr/colorOnSurfaceVariant"
+                        tools:text="空間オーディオ対応 · ヘッドトラッキング対応" />
 
                 </LinearLayout>
 
@@ -139,33 +112,42 @@
                     android:id="@+id/btnDeviceAction"
                     style="@style/Widget.Material3.Button.TonalButton"
                     android:layout_width="wrap_content"
-                    android:layout_height="36dp"
+                    android:layout_height="38dp"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:minWidth="0dp"
+                    android:paddingHorizontal="16dp"
                     android:text="@string/btn_connect"
                     android:textSize="12sp"
-                    app:cornerRadius="18dp" />
+                    app:cornerRadius="19dp" />
 
             </LinearLayout>
 
         </com.google.android.material.card.MaterialCardView>
 
+        <!-- Expressive ピル型ナビゲーションスイッチャー -->
         <com.google.android.material.tabs.TabLayout
             android:id="@+id/tabLayout"
             android:layout_width="match_parent"
-            android:layout_height="48dp"
+            android:layout_height="50dp"
             android:layout_marginHorizontal="16dp"
             android:layout_marginBottom="8dp"
-            app:tabIndicatorFullWidth="false"
-            app:tabIndicatorHeight="3dp"
+            android:background="@drawable/tab_background"
+            app:tabBackground="@android:color/transparent"
+            app:tabGravity="fill"
+            app:tabIndicator="@drawable/bg_tab_pill_indicator"
             app:tabIndicatorAnimationMode="elastic"
-            app:tabIndicatorGravity="bottom"
+            app:tabIndicatorColor="?attr/colorPrimaryContainer"
+            app:tabIndicatorFullWidth="true"
+            app:tabIndicatorGravity="stretch"
+            app:tabInlineLabel="true"
             app:tabMode="fixed"
+            app:tabRippleColor="@android:color/transparent"
             app:tabSelectedTextAppearance="?attr/textAppearanceLabelLarge"
+            app:tabSelectedTextColor="?attr/colorOnPrimaryContainer"
             app:tabTextAppearance="?attr/textAppearanceLabelLarge"
-            app:tabRippleColor="?attr/colorPrimaryContainer"
-            app:tabIndicatorColor="?attr/colorPrimary"
-            app:tabSelectedTextColor="?attr/colorPrimary"
             app:tabTextColor="?attr/colorOnSurfaceVariant"
-            android:background="@drawable/tab_background" />
+            app:tabIconTint="?attr/colorOnSurfaceVariant" />
 
     </com.google.android.material.appbar.AppBarLayout>
 
